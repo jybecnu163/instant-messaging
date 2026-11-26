@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>即时通讯</title>
+    <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<div id="loginPanel" class="login-panel">
+    <div class="brand-mark">IM</div>
+    <h1>即时通讯</h1>
+    <p class="login-subtitle">单聊、群聊、图片、语音与文件</p>
+    <input id="username" placeholder="用户名：alice / bob / carol" value="alice">
+    <button id="loginBtn" onclick="login()">进入聊天</button>
+    <p class="hint">演示账号：alice、bob、carol</p>
+</div>
+
+<div id="app" class="app hidden">
+    <aside class="sidebar">
+        <div class="sidebar-brand">
+            <span class="brand-mark small">IM</span>
+            <span class="brand-text">即时通讯</span>
+        </div>
+        <div class="me">
+            <span class="avatar me-avatar">我</span>
+            <span id="meName">当前用户</span>
+            <span class="online-dot"></span>
+        </div>
+
+        <div class="section-head">
+            <h3>用户</h3>
+        </div>
+        <div id="userList" class="contact-list"></div>
+
+        <div class="section-head">
+            <h3>群组</h3>
+        </div>
+        <div id="groupList" class="contact-list"></div>
+
+        <div class="create-group">
+            <button onclick="openGroupModal()">＋ 新建群组</button>
+        </div>
+    </aside>
+
+    <main class="chat">
+        <div id="chatHeader" class="chat-header">
+            <span class="header-placeholder">请选择一个会话</span>
+        </div>
+        <div id="messageList" class="message-list"></div>
+        <div class="composer">
+            <label class="file-btn" title="发送图片、语音或文件">
+                <input id="fileInput" type="file" onchange="sendPickedFile()">
+                附件
+            </label>
+            <input id="textInput" placeholder="输入消息，回车发送" onkeydown="if(event.key==='Enter')sendText()">
+            <button onclick="sendText()">发送</button>
+        </div>
+    </main>
+</div>
+
+<div id="groupModal" class="modal hidden">
+    <div class="modal-card">
+        <h3>新建群组</h3>
+        <input id="groupName" placeholder="请输入群名称">
+        <div class="modal-hint">选择要加入的用户</div>
+        <div id="groupUserOptions" class="modal-options"></div>
+        <div class="modal-actions">
+            <button onclick="submitCreateGroup()">创建</button>
+            <button class="secondary" onclick="closeGroupModal()">取消</button>
+        </div>
+    </div>
+</div>
+<script src="/js/app.js"></script>
+</body>
+</html>

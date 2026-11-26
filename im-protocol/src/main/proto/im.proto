@@ -1,0 +1,90 @@
+syntax = "proto3";
+
+package im;
+
+option java_package = "com.example.im.protocol.proto";
+option java_outer_classname = "ImProtocol";
+
+enum Cmd {
+  CMD_UNSPECIFIED = 0;
+  LOGIN = 1;
+  LOGIN_ACK = 2;
+  MSG_SEND = 3;
+  MSG_SEND_ACK = 4;
+  MSG_PUSH = 5;
+  MSG_ACK = 6;
+  MSG_PULL = 7;
+  MSG_PULL_RESP = 8;
+  GROUP_JOIN = 9;
+  GROUP_UPDATE = 10;
+  HEARTBEAT = 11;
+  ERROR = 12;
+}
+
+enum MsgType {
+  TEXT = 0;
+  IMAGE = 1;
+  VOICE = 2;
+  FILE = 3;
+  CUSTOM = 99;
+}
+
+message Packet {
+  Cmd cmd = 1;
+  string request_id = 2;
+  int64 timestamp = 3;
+  map<string, string> headers = 4;
+  bytes body = 5;
+}
+
+message Attachment {
+  string url = 1;
+  string file_name = 2;
+  int64 size = 3;
+  string mime_type = 4;
+  int32 duration = 5;
+  int32 width = 6;
+  int32 height = 7;
+  string checksum = 8;
+}
+
+message ChatMessage {
+  string msg_id = 1;
+  string conversation_id = 2;
+  int32 conversation_type = 3;
+  int64 from_user_id = 4;
+  int64 to_user_id = 5;
+  int64 group_id = 6;
+  int64 seq = 7;
+  MsgType msg_type = 8;
+  string content = 9;
+  Attachment attachment = 10;
+  int64 created_at = 11;
+  map<string, string> extra = 12;
+}
+
+message SendMessageReq {
+  ChatMessage message = 1;
+}
+
+message SendMessageResp {
+  string msg_id = 1;
+  int64 seq = 2;
+  int64 created_at = 3;
+}
+
+message PullMessageReq {
+  string conversation_id = 1;
+  int64 last_seq = 2;
+  int32 limit = 3;
+}
+
+message PullMessageResp {
+  repeated ChatMessage messages = 1;
+  bool has_more = 2;
+}
+
+message AckReq {
+  string msg_id = 1;
+  int32 ack_type = 2;
+}
