@@ -21,16 +21,16 @@ MERGE INTO im_user KEY(id) VALUES (20, 'tina', 'Tina', '', 1, CURRENT_TIMESTAMP,
 MERGE INTO im_user KEY(id) VALUES (21, 'llama', 'llama', '', 1, CURRENT_TIMESTAMP, 'AI 助手', '13800000021');
 MERGE INTO im_user KEY(id) VALUES (22, 'qwen', 'qwen', '', 1, CURRENT_TIMESTAMP, 'AI 助手', '13800000022');
 
-MERGE INTO im_group KEY(id) VALUES (1001, '产品讨论组', '产品需求与版本规划讨论', 1, 6, 2, 2, CURRENT_TIMESTAMP);
-MERGE INTO im_group KEY(id) VALUES (1002, '研发协作组', '研发任务协作与技术方案', 2, 7, 2, 2, CURRENT_TIMESTAMP);
-MERGE INTO im_group KEY(id) VALUES (1003, '设计评审组', '设计评审与视觉规范', 3, 6, 2, 2, CURRENT_TIMESTAMP);
-MERGE INTO im_group KEY(id) VALUES (1004, '运营交流组', '运营活动与交流', 4, 5, 2, 2, CURRENT_TIMESTAMP);
-MERGE INTO im_group KEY(id) VALUES (1005, '测试反馈组', '测试反馈与缺陷跟踪', 5, 5, 2, 2, CURRENT_TIMESTAMP);
-MERGE INTO im_group KEY(id) VALUES (1006, '前端技术组', '前端技术分享', 6, 5, 2, 2, CURRENT_TIMESTAMP);
-MERGE INTO im_group KEY(id) VALUES (1007, '后端技术组', '后端技术讨论', 7, 5, 2, 2, CURRENT_TIMESTAMP);
-MERGE INTO im_group KEY(id) VALUES (1008, '数据分析组', '数据分析与指标复盘', 8, 5, 2, 2, CURRENT_TIMESTAMP);
-MERGE INTO im_group KEY(id) VALUES (1009, '项目通知群', '项目通知发布', 1, 22, 2, 2, CURRENT_TIMESTAMP);
-MERGE INTO im_group KEY(id) VALUES (1010, '闲聊灌水群', '日常闲聊灌水', 16, 6, 2, 2, CURRENT_TIMESTAMP);
+MERGE INTO im_group (id, name, description, owner_id, member_count, fanout_mode, fanout_threshold, created_at) KEY(id) VALUES (1001, '产品讨论组', '产品需求与版本规划讨论', 1, 6, 2, 2, CURRENT_TIMESTAMP);
+MERGE INTO im_group (id, name, description, owner_id, member_count, fanout_mode, fanout_threshold, created_at) KEY(id) VALUES (1002, '研发协作组', '研发任务协作与技术方案', 2, 7, 2, 2, CURRENT_TIMESTAMP);
+MERGE INTO im_group (id, name, description, owner_id, member_count, fanout_mode, fanout_threshold, created_at) KEY(id) VALUES (1003, '设计评审组', '设计评审与视觉规范', 3, 6, 2, 2, CURRENT_TIMESTAMP);
+MERGE INTO im_group (id, name, description, owner_id, member_count, fanout_mode, fanout_threshold, created_at) KEY(id) VALUES (1004, '运营交流组', '运营活动与交流', 4, 5, 2, 2, CURRENT_TIMESTAMP);
+MERGE INTO im_group (id, name, description, owner_id, member_count, fanout_mode, fanout_threshold, created_at) KEY(id) VALUES (1005, '测试反馈组', '测试反馈与缺陷跟踪', 5, 5, 2, 2, CURRENT_TIMESTAMP);
+MERGE INTO im_group (id, name, description, owner_id, member_count, fanout_mode, fanout_threshold, created_at) KEY(id) VALUES (1006, '前端技术组', '前端技术分享', 6, 5, 2, 2, CURRENT_TIMESTAMP);
+MERGE INTO im_group (id, name, description, owner_id, member_count, fanout_mode, fanout_threshold, created_at) KEY(id) VALUES (1007, '后端技术组', '后端技术讨论', 7, 5, 2, 2, CURRENT_TIMESTAMP);
+MERGE INTO im_group (id, name, description, owner_id, member_count, fanout_mode, fanout_threshold, created_at) KEY(id) VALUES (1008, '数据分析组', '数据分析与指标复盘', 8, 5, 2, 2, CURRENT_TIMESTAMP);
+MERGE INTO im_group (id, name, description, owner_id, member_count, fanout_mode, fanout_threshold, created_at) KEY(id) VALUES (1009, '项目通知群', '项目通知发布', 1, 22, 2, 2, CURRENT_TIMESTAMP);
+MERGE INTO im_group (id, name, description, owner_id, member_count, fanout_mode, fanout_threshold, created_at) KEY(id) VALUES (1010, '闲聊灌水群', '日常闲聊灌水', 16, 6, 2, 2, CURRENT_TIMESTAMP);
 
 MERGE INTO im_group_member KEY(group_id, user_id) VALUES (1001, 1, 2, 1, CURRENT_TIMESTAMP);
 MERGE INTO im_group_member KEY(group_id, user_id) VALUES (1001, 2, 0, 1, CURRENT_TIMESTAMP);

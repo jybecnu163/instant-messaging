@@ -29,7 +29,16 @@ CREATE TABLE IF NOT EXISTS im_group (
     member_count INT DEFAULT 0,
     fanout_mode TINYINT DEFAULT 1,
     fanout_threshold INT DEFAULT 200,
-    created_at TIMESTAMP NOT NULL
+    created_at TIMESTAMP NOT NULL,
+    group_type VARCHAR(32) DEFAULT 'NORMAL',
+    tenant_id VARCHAR(64),
+    customer_user_id BIGINT,
+    biz_type VARCHAR(32),
+    biz_key VARCHAR(128),
+    service_status VARCHAR(32) DEFAULT 'ACTIVE',
+    bot_user_id BIGINT,
+    closed_at TIMESTAMP NULL,
+    CONSTRAINT uk_im_group_service_key UNIQUE (tenant_id, customer_user_id, biz_type, biz_key)
 );
 
 CREATE TABLE IF NOT EXISTS im_group_member (

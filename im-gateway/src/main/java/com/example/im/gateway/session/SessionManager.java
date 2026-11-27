@@ -16,6 +16,9 @@ import org.springframework.stereotype.Component;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+/**
+ * 会话管理器：维护 userId 到 Netty ChannelGroup 的映射，并向在线设备推送消息 / 群事件。
+ */
 @Component
 public class SessionManager implements MessageSink, GroupEventSink {
 

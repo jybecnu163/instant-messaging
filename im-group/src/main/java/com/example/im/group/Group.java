@@ -12,12 +12,29 @@ public class Group {
     private int memberCount;
     private int fanoutMode;
     private int fanoutThreshold;
+    private String groupType = "NORMAL";
+    private String tenantId;
+    private Long customerUserId;
+    private String bizType;
+    private String bizKey;
+    private String serviceStatus = "ACTIVE";
+    private Long botUserId;
+    private java.sql.Timestamp closedAt;
 
     public Group() {
     }
 
     public Group(long id, String name, String description, long ownerId,
                  int memberCount, int fanoutMode, int fanoutThreshold) {
+        this(id, name, description, ownerId, memberCount, fanoutMode, fanoutThreshold,
+                "NORMAL", null, null, null, null, "ACTIVE", null, null);
+    }
+
+    public Group(long id, String name, String description, long ownerId,
+                 int memberCount, int fanoutMode, int fanoutThreshold,
+                 String groupType, String tenantId, Long customerUserId,
+                 String bizType, String bizKey, String serviceStatus,
+                 Long botUserId, java.sql.Timestamp closedAt) {
         this.id = id;
         this.name = name;
         this.description = description;
@@ -25,6 +42,14 @@ public class Group {
         this.memberCount = memberCount;
         this.fanoutMode = fanoutMode;
         this.fanoutThreshold = fanoutThreshold;
+        this.groupType = groupType;
+        this.tenantId = tenantId;
+        this.customerUserId = customerUserId;
+        this.bizType = bizType;
+        this.bizKey = bizKey;
+        this.serviceStatus = serviceStatus;
+        this.botUserId = botUserId;
+        this.closedAt = closedAt;
     }
 
     @JsonSerialize(using = ToStringSerializer.class)
@@ -83,5 +108,71 @@ public class Group {
 
     public void setFanoutThreshold(int fanoutThreshold) {
         this.fanoutThreshold = fanoutThreshold;
+    }
+
+    public String getGroupType() {
+        return groupType;
+    }
+
+    public void setGroupType(String groupType) {
+        this.groupType = groupType;
+    }
+
+    public String getTenantId() {
+        return tenantId;
+    }
+
+    public void setTenantId(String tenantId) {
+        this.tenantId = tenantId;
+    }
+
+    @JsonSerialize(using = ToStringSerializer.class)
+    public Long getCustomerUserId() {
+        return customerUserId;
+    }
+
+    public void setCustomerUserId(Long customerUserId) {
+        this.customerUserId = customerUserId;
+    }
+
+    public String getBizType() {
+        return bizType;
+    }
+
+    public void setBizType(String bizType) {
+        this.bizType = bizType;
+    }
+
+    public String getBizKey() {
+        return bizKey;
+    }
+
+    public void setBizKey(String bizKey) {
+        this.bizKey = bizKey;
+    }
+
+    public String getServiceStatus() {
+        return serviceStatus;
+    }
+
+    public void setServiceStatus(String serviceStatus) {
+        this.serviceStatus = serviceStatus;
+    }
+
+    @JsonSerialize(using = ToStringSerializer.class)
+    public Long getBotUserId() {
+        return botUserId;
+    }
+
+    public void setBotUserId(Long botUserId) {
+        this.botUserId = botUserId;
+    }
+
+    public java.sql.Timestamp getClosedAt() {
+        return closedAt;
+    }
+
+    public void setClosedAt(java.sql.Timestamp closedAt) {
+        this.closedAt = closedAt;
     }
 }

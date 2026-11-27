@@ -1,0 +1,95 @@
+package com.example.im;
+
+import com.example.im.cs.TicketClaims;
+import com.example.im.cs.TicketService;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * 客服 bootstrap 全链路测试：验票、签发 token、建群/复用群与响应数据。
+ */
+@SpringBootTest(properties = {"im.gateway.enabled=false", "im.ai.enabled=false"})
+@AutoConfigureMockMvc
+class CustomerServiceIntegrationTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private TicketService ticketService;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    private TicketClaims claims(String nonce) {
+        TicketClaims claims = new TicketClaims();
+        claims.setTenantId("mall");
+        claims.setExternalUserId("ext-9");
+        claims.setImUserId(2L);
+        claims.setUsername("customer9");
+        claims.setNickname("李四");
+        claims.setRole("CUSTOMER");
+        claims.setBizType("ORDER");
+        claims.setBizKey("order-integration-1");
+        claims.setDisplayName("订单");
+        claims.setNonce(nonce);
+        return claims;
+    }
+
+    @Test
+    void bootstrapReturnsAllFrontendData() throws Exception {
+        String ticket = ticketService.generate(claims("boot-1"));
+        mockMvc.perform(get("/api/cs/embed/bootstrap").param("ticket", ticket))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.role").value("CUSTOMER"))
+                .andExpect(jsonPath("$.data.embedMode").value(true))
+                .andExpect(jsonPath("$.data.botMode").value("AUTO_WHEN_NO_AGENT"))
+                .andExpect(jsonPath("$.data.token").isNotEmpty())
+                .andExpect(jsonPath("$.data.conversationId").isNotEmpty())
+                .andExpect(jsonPath("$.data.groupName")
+                        .value(org.hamcrest.Matchers.containsString("订单")))
+                .andExpect(jsonPath("$.data.ownerRole").value("OWNER"))
+                .andExpect(jsonPath("$.data.ownerName").value("Alice"))
+                .andExpect(jsonPath("$.data.roleLabels.OWNER").value("群主/管理员"))
+                .andExpect(jsonPath("$.data.roleLabels.AGENT").value("在线客服"))
+                .andExpect(jsonPath("$.data.roleLabels.BOT").value("智能助手"))
+                .andExpect(jsonPath("$.data.notice")
+                        .value(org.hamcrest.Matchers.containsString("不参与咨询接待")));
+    }
+
+    @Test
+    void invalidTicketReturnsError() throws Exception {
+        mockMvc.perform(get("/api/cs/embed/bootstrap").param("ticket", "bad.ticket"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(401));
+    }
+
+    @Test
+    void sameBizKeyWithNewTicketReturnsSameGroup() throws Exception {
+        String ticket1 = ticketService.generate(claims("boot-same-1"));
+        String ticket2 = ticketService.generate(claims("boot-same-2"));
+
+        String body1 = mockMvc.perform(get("/api/cs/embed/bootstrap").param("ticket", ticket1))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String body2 = mockMvc.perform(get("/api/cs/embed/bootstrap").param("ticket", ticket2))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        String groupId1 = objectMapper.readTree(body1).path("data").path("groupId").asText();
+        String groupId2 = objectMapper.readTree(body2).path("data").path("groupId").asText();
+        assertFalse(groupId1.isBlank());
+        assertEquals(groupId1, groupId2);
+    }
+}

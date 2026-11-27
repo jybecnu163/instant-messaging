@@ -15,6 +15,11 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * 会话服务：维护单聊会话、会话列表和未读数计算。
+ *
+ * <p>读扩散群聊缺少游标时按 0 处理，避免新成员加入后查询报错。</p>
+ */
 @Service
 public class ConversationService {
 

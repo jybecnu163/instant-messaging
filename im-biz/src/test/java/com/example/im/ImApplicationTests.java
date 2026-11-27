@@ -2,6 +2,7 @@ package com.example.im;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.example.im.common.BizException;
 import com.example.im.conversation.Conversation;
 import com.example.im.conversation.ConversationService;
 import com.example.im.group.GroupService;
@@ -23,7 +24,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -99,15 +102,28 @@ class ImApplicationTests {
         String groupId = objectMapper.readTree(response).at("/data/groupId").asText();
         groupService.joinGroup(Long.parseLong(groupId), 2L);
 
-        mockMvc.perform(delete("/api/groups/" + groupId + "/members/2"))
+        mockMvc.perform(delete("/api/groups/" + groupId + "/members/2")
+                        .param("operatorId", "1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0));
         assertEquals(1, groupService.members(Long.parseLong(groupId)).size());
 
-        mockMvc.perform(delete("/api/groups/" + groupId))
+        mockMvc.perform(delete("/api/groups/" + groupId)
+                        .param("operatorId", "1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0));
         assertNull(groupService.getGroup(Long.parseLong(groupId)));
+    }
+
+    @Test
+    void nonOwnerCannotRemoveMemberOrDissolveGroup() {
+        long groupId = groupService.createGroup(1L, "权限测试群", 2);
+        groupService.joinGroup(groupId, 2L);
+
+        assertThrows(BizException.class, () -> groupService.removeMember(groupId, 2L, 2L));
+        assertThrows(BizException.class, () -> groupService.dissolveGroup(groupId, 2L));
+        assertEquals(2, groupService.members(groupId).size());
+        assertNotNull(groupService.getGroup(groupId));
     }
 
     @Test

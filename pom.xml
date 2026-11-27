@@ -27,6 +27,7 @@
         <module>im-admin</module>
         <module>im-web</module>
         <module>im-biz</module>
+        <module>external-mall</module>
     </modules>
 
     <properties>

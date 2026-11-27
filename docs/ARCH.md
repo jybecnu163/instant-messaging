@@ -10,7 +10,7 @@
 |--------|--------------------------------------------------|
 | 单聊     | 文本、图片、语音、文件；按 `P_{minUserId}_{maxUserId}` 建立会话   |
 | 群聊     | 写扩散 + 读扩散混合模式；建群、加人、移除、解散、群说明                    |
-| Web 前台 | `HTML + CSS + 单个 app.js`，无前端构建工具                 |
+| Web 前台 | `HTML + CSS + 模块化 JS`，无前端构建工具                     |
 | 管理后台   | 只读展示配置、用户、群组                                     |
 | @提醒    | 候选选人、键盘导航、@某人、@全体成员                              |
 | AI 角色  | `llama` 与 `qwen`，分别调用本地 Ollama 模型，支持私聊和群内 @ 自动回复 |
@@ -23,7 +23,7 @@
 
 ```mermaid
 flowchart TB
-    WEB[Web 客户端<br/>index.html + app.js]
+    WEB[Web 客户端<br/>index.html + js/*.js]
     ADMIN[管理后台<br/>admin/index.html]
 
     subgraph Process[单进程开发形态 im-biz]
@@ -215,7 +215,7 @@ MSG_PULL, MSG_PULL_RESP, GROUP_JOIN, GROUP_UPDATE, HEARTBEAT, ERROR
 
 - 新建群时填写群说明；
 - 聊天窗口顶部显示群说明；
-- 群成员列表、添加成员、移除成员、解散群组；
+- 群成员列表；所有成员均可添加成员，仅群主可移除成员和解散群组；
 - 群 ID 以字符串传递，避免 19 位 ID 的 JS 精度丢失。
 
 ---
@@ -300,13 +300,24 @@ im_attachment
 
 ## 9. Web 前端
 
-实际静态文件只有：
+实际静态资源按职责拆分：
 
 ```text
 im-web/src/main/resources/static/
 ├── index.html
 ├── css/app.css
-└── js/app.js
+└── js/
+    ├── state.js        // 全局状态
+    ├── utils.js        // HTML 转义、日期与部门显示工具
+    ├── api.js          // REST 封装
+    ├── ws.js           // WebSocket 连接与协议分发
+    ├── auth.js         // 登录 / 登出
+    ├── section.js      // 折叠状态与本地持久化
+    ├── sidebar.js      // 会话 / 用户 / 群组列表渲染
+    ├── conversation.js // 会话打开、消息追加与 ACK
+    ├── message.js      // 文本与附件发送
+    ├── mention.js      // @提醒候选与键盘选择
+    └── group.js        // 建群与群管理
 ```
 
 当前功能：
@@ -379,7 +390,7 @@ AI 自动回复需要本机 Ollama 服务运行在 `http://localhost:11434`，�
 
 ## 11. 当前测试
 
-当前共 7 个测试类、22 个 `@Test`：
+当前共 7 个测试类、23 个 `@Test`：
 
 | 测试类                    | 覆盖                             |
 |------------------------|--------------------------------|

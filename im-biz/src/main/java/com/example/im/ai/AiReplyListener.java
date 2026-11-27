@@ -1,5 +1,10 @@
 package com.example.im.ai;
 
+import com.example.im.common.BizException;
+import com.example.im.cs.AgentPresenceService;
+import com.example.im.cs.AgentSelector;
+import com.example.im.cs.CsProperties;
+import com.example.im.group.Group;
 import com.example.im.group.GroupService;
 import com.example.im.message.AiReplyEvent;
 import com.example.im.message.MessageService;
@@ -19,6 +24,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
+/**
+ * AI 自动回复监听器：在消息事务提交后异步判断是否需要调用 llama / qwen 回复。
+ */
 @Component
 public class AiReplyListener {
 
@@ -28,6 +36,9 @@ public class AiReplyListener {
     private final MessageService messageService;
     private final UserService userService;
     private final GroupService groupService;
+    private final AgentSelector agentSelector;
+    private final AgentPresenceService agentPresenceService;
+    private final CsProperties csProperties;
     private final boolean enabled;
     private final long llamaUserId;
     private final long qwenUserId;
@@ -36,6 +47,9 @@ public class AiReplyListener {
                            MessageService messageService,
                            UserService userService,
                            GroupService groupService,
+                           AgentSelector agentSelector,
+                           AgentPresenceService agentPresenceService,
+                           CsProperties csProperties,
                            @Value("${im.ai.enabled:true}") boolean enabled,
                            @Value("${im.ai.llama-user-id:21}") long llamaUserId,
                            @Value("${im.ai.qwen-user-id:22}") long qwenUserId) {
@@ -43,11 +57,17 @@ public class AiReplyListener {
         this.messageService = messageService;
         this.userService = userService;
         this.groupService = groupService;
+        this.agentSelector = agentSelector;
+        this.agentPresenceService = agentPresenceService;
+        this.csProperties = csProperties;
         this.enabled = enabled;
         this.llamaUserId = llamaUserId;
         this.qwenUserId = qwenUserId;
     }
 
+    /**
+     * 事务提交后异步触发 AI 回复；关闭开关时直接忽略事件。
+     */
     @Async("aiReplyExecutor")
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onEvent(AiReplyEvent event) {
@@ -57,6 +77,9 @@ public class AiReplyListener {
         process(event);
     }
 
+    /**
+     * 实际处理 AI 回复：识别目标模型、调用 AI 客户端并以 AI 身份发送回复消息。
+     */
     public void process(AiReplyEvent event) {
         if (event == null || isAi(event.getSenderId())) {
             return;
@@ -100,6 +123,7 @@ public class AiReplyListener {
             if (content.contains("@qwen")) {
                 addIfMember(targets, groupId, qwenUserId);
             }
+            addServiceBotIfNoAgent(targets, groupId, event);
         } else if (event.getConversationType() == 1) {
             if (event.getToUserId() == llamaUserId) {
                 targets.add(llamaUserId);
@@ -155,12 +179,48 @@ public class AiReplyListener {
         }
     }
 
+    /**
+     * 客服群且当前无在线人工客服时，把配置的机器人加入自动回复目标。
+     */
+    private void addServiceBotIfNoAgent(Set<Long> targets, long groupId, AiReplyEvent event) {
+        Group group = groupService.getGroup(groupId);
+        if (group == null
+                || !"SERVICE".equalsIgnoreCase(group.getGroupType())
+                || group.getCustomerUserId() == null
+                || group.getCustomerUserId().longValue() != event.getSenderId()) {
+            return;
+        }
+        String serviceStatus = group.getServiceStatus();
+        if (serviceStatus != null && !"ACTIVE".equalsIgnoreCase(serviceStatus)) {
+            return;
+        }
+        Long botUserId = group.getBotUserId();
+        if (botUserId == null || botUserId <= 0) {
+            return;
+        }
+        String department;
+        try {
+            department = agentSelector.departmentFor(group.getBizType());
+        } catch (BizException e) {
+            return;
+        }
+        if (agentPresenceService.hasOnlineAgent(department)) {
+            return;
+        }
+        addIfMember(targets, groupId, botUserId);
+    }
+
     private boolean isAi(long userId) {
-        return userId == llamaUserId || userId == qwenUserId;
+        return userId == llamaUserId || userId == qwenUserId
+                || userId == csProperties.getPreSaleBotUserId()
+                || userId == csProperties.getAfterSaleBotUserId();
     }
 
     private String roleOf(long aiId) {
-        return aiId == llamaUserId ? "llama" : "qwen";
+        if (aiId == qwenUserId || aiId == csProperties.getAfterSaleBotUserId()) {
+            return "qwen";
+        }
+        return "llama";
     }
 
     private String buildPrompt(AiReplyEvent event) {

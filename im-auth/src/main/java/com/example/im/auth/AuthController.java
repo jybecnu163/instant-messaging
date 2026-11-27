@@ -10,6 +10,9 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+/**
+ * 认证接口：提供用户名登录和 token 登出。
+ */
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
@@ -20,6 +23,9 @@ public class AuthController {
         this.authService = authService;
     }
 
+    /**
+     * 用户名登录，返回 token 与用户名。
+     */
     @GetMapping("/login")
     public ApiResult<Map<String, Object>> login(@RequestParam("username") String username) {
         String token = authService.login(username);
@@ -29,6 +35,9 @@ public class AuthController {
         return ApiResult.ok(data);
     }
 
+    /**
+     * 登出并使服务端 token 失效。
+     */
     @PostMapping("/logout")
     public ApiResult<Void> logout(@RequestParam("token") String token) {
         authService.logout(token);

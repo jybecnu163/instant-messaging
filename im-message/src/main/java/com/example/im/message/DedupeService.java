@@ -6,6 +6,9 @@ import org.springframework.stereotype.Service;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+/**
+ * 消息去重服务：按 userId + clientMsgId 缓存发送回执，避免重发产生重复消息。
+ */
 @Service
 public class DedupeService {
 

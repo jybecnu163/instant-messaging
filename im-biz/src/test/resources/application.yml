@@ -20,6 +20,15 @@ spring:
       max-request-size: 20MB
 
 im:
+  cs:
+    enabled: true
+    shared-secret: change-me
+    ticket-ttl-seconds: 300
+    service-owner-id: 1
+    pre-sale-department: 售前组
+    after-sale-department: 售后组
+    pre-sale-bot-user-id: 22
+    after-sale-bot-user-id: 22
   ai:
     enabled: false
     llama-user-id: 21

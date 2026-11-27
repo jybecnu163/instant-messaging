@@ -3,6 +3,9 @@ package com.example.im.message;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+/**
+ * 消息落库后发布的 AI 回复事件，携带触发判断所需的消息上下文。
+ */
 public class AiReplyEvent {
 
     private final long senderId;

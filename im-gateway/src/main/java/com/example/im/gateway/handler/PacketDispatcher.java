@@ -1,6 +1,7 @@
 package com.example.im.gateway.handler;
 
 import com.example.im.auth.AuthService;
+import com.example.im.auth.AuthSession;
 import com.example.im.common.JsonUtils;
 import com.example.im.gateway.session.SessionManager;
 import com.example.im.protocol.AckReq;
@@ -19,11 +20,15 @@ import org.springframework.stereotype.Component;
 
 import java.util.Map;
 
+/**
+ * 网关协议分发器：解析登录、消息发送、拉取、ACK 与心跳包并调用对应服务。
+ */
 @Component
 public class PacketDispatcher {
 
     public static final AttributeKey<Long> USER_ID = AttributeKey.valueOf("im.userId");
     public static final AttributeKey<String> DEVICE_ID = AttributeKey.valueOf("im.deviceId");
+    public static final AttributeKey<String> ROLE = AttributeKey.valueOf("im.role");
 
     private final AuthService authService;
     private final MessageApi messageApi;
@@ -37,6 +42,9 @@ public class PacketDispatcher {
         this.sessionManager = sessionManager;
     }
 
+    /**
+     * 按协议 cmd 分发入站包；未知命令返回 ERROR 包。
+     */
     public void dispatch(ChannelHandlerContext ctx, Packet packet) {
         Channel channel = ctx.channel();
         try {
@@ -61,16 +69,20 @@ public class PacketDispatcher {
         JsonNode tokenNode = packet.getBody() == null ? null : packet.getBody().get("token");
         JsonNode deviceNode = packet.getBody() == null ? null : packet.getBody().get("deviceId");
         String token = tokenNode == null ? null : tokenNode.asText();
-        Long userId = authService.resolve(token);
-        if (userId == null) {
+        AuthSession session = authService.resolveSession(token);
+        if (session == null) {
             send(channel, Cmd.ERROR, Map.of("message", "token 无效"));
             return;
         }
+        Long userId = session.getUserId();
         String deviceId = deviceNode == null ? "WEB-" + channel.id().asShortText() : deviceNode.asText();
+        String role = session.getRole();
         channel.attr(USER_ID).set(userId);
         channel.attr(DEVICE_ID).set(deviceId);
+        channel.attr(ROLE).set(role);
         sessionManager.register(userId, deviceId, channel);
-        send(channel, Cmd.LOGIN_ACK, Map.of("userId", userId, "deviceId", deviceId));
+        send(channel, Cmd.LOGIN_ACK,
+                Map.of("userId", userId, "deviceId", deviceId, "role", role));
     }
 
     private void sendMessage(Channel channel, Packet packet) {

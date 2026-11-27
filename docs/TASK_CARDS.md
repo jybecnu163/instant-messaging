@@ -145,6 +145,7 @@ Get-Item docs/ARCH.md, docs/DESIGN.md, docs/TASK_CARDS.md; Write-Host "EXIT=$LAS
 
 - `POST /api/groups` 支持 `ownerId`、`name`、`description`、`threshold`；
 - 群主不可被移出；
+- 只有群主可移除成员和解散群组，其他成员只能加人；删除接口通过 `operatorId` 在服务端二次校验；
 - 移除成员为软删除 `status=0`；
 - 解散群组清理关联表；
 - 群聊候选列表显示 `用户名（部门）`。
@@ -185,7 +186,7 @@ Get-Item docs/ARCH.md, docs/DESIGN.md, docs/TASK_CARDS.md; Write-Host "EXIT=$LAS
 
 **当前要点**：
 
-- 静态资源实际只有 `index.html`、`css/app.css`、`js/app.js`；
+- 静态资源为 `index.html`、`css/app.css` 与 `js/` 下 11 个职责独立的模块文件；
 - 用户按部门折叠、搜索，显示手机号；
 - 群组折叠、搜索；
 - 新建群组支持群说明；
@@ -197,7 +198,7 @@ Get-Item docs/ARCH.md, docs/DESIGN.md, docs/TASK_CARDS.md; Write-Host "EXIT=$LAS
 **验收命令**：
 
 ```powershell
-node --check im-web/src/main/resources/static/js/app.js; Write-Host "EXIT=$LASTEXITCODE"
+node -e "const fs=require('fs'),cp=require('child_process');const d='im-web/src/main/resources/static/js';for(const f of fs.readdirSync(d).filter(x=>x.endsWith('.js'))){cp.execFileSync(process.execPath,['--check',d+'/'+f],{stdio:'inherit'})}console.log('ALL_JS_OK')"; Write-Host "EXIT=$LASTEXITCODE"
 ```
 
 手工验证：
@@ -271,7 +272,7 @@ ollama list
 
 **目标**：全模块编译、测试、打包、jar 启动、HTTP 接口与 WebSocket 端口可用。
 
-**当前测试规模**：7 个测试类，22 个 `@Test`。
+**当前测试规模**：7 个测试类，23 个 `@Test`。
 
 **验收命令**：
 

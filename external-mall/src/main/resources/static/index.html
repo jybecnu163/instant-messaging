@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>星选商城 · 客服演示</title>
+    <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+
+<div id="loginPanel" class="login-page">
+    <div class="login-card">
+        <div class="brand">星选商城 <span>STAR MALL</span></div>
+        <h1>欢迎回来</h1>
+        <p class="sub">登录后即可浏览商品、订单，并一键接入客服会话</p>
+        <label>账号</label>
+        <input id="loginUser" value="shopper" autocomplete="username">
+        <label>密码</label>
+        <input id="loginPass" type="password" value="123456" autocomplete="current-password">
+        <button id="loginBtn" onclick="login()">登录商城</button>
+        <p id="loginError" class="error"></p>
+        <p class="hint">演示账号：shopper / 123456</p>
+    </div>
+</div>
+
+<div id="app" class="app hidden">
+    <header class="topbar">
+        <div class="brand small">星选商城 <span>STAR MALL</span></div>
+        <nav>
+            <button id="navProducts" class="nav-btn active" onclick="showPage('products')">商品列表</button>
+            <button id="navOrders" class="nav-btn" onclick="showPage('orders')">订单列表</button>
+        </nav>
+        <div class="user-area">
+            <span id="currentUser">商城客户</span>
+            <button class="link-btn" onclick="logout()">退出</button>
+        </div>
+    </header>
+
+    <main class="content">
+        <section id="page-products" class="page">
+            <h2>商品列表</h2>
+            <p class="page-desc">点击「转售前会话」将进入售前组专属客服群；售前组无人在线时由 Qwen 智能助手接待。</p>
+            <div id="productList" class="card-grid"></div>
+        </section>
+
+        <section id="page-product-detail" class="page hidden">
+            <button class="back-btn" onclick="showPage('products')">← 返回商品列表</button>
+            <div id="productDetail" class="detail-card"></div>
+        </section>
+
+        <section id="page-orders" class="page hidden">
+            <h2>订单列表</h2>
+            <p class="page-desc">点击「转售后会话」将进入售后组专属客服群；售后组无人在线时由 Qwen 智能助手接待。</p>
+            <table class="order-table">
+                <thead>
+                <tr>
+                    <th>订单号</th><th>商品</th><th>金额</th><th>状态</th><th>下单时间</th><th>操作</th>
+                </tr>
+                </thead>
+                <tbody id="orderList"></tbody>
+            </table>
+        </section>
+
+        <section id="page-order-detail" class="page hidden">
+            <button class="back-btn" onclick="showPage('orders')">← 返回订单列表</button>
+            <div id="orderDetail" class="detail-card"></div>
+        </section>
+    </main>
+</div>
+
+<div id="chatModal" class="modal hidden">
+    <div class="modal-card">
+        <div class="modal-head">
+            <span id="chatTitle">客服会话</span>
+            <button class="close-btn" onclick="closeChat()">×</button>
+        </div>
+        <iframe id="chatFrame" src="about:blank"></iframe>
+    </div>
+</div>
+
+<script src="/js/app.js"></script>
+</body>
+</html>

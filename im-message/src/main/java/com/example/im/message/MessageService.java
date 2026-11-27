@@ -23,6 +23,11 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 
+/**
+ * 消息核心服务：编排去重、会话解析、序列号分配、持久化、fanout 与 ACK。
+ *
+ * <p>消息提交后会发布 {@link AiReplyEvent}，由 AI 监听器异步处理自动回复。</p>
+ */
 @Service
 public class MessageService implements MessageApi {
 
@@ -80,6 +85,13 @@ public class MessageService implements MessageApi {
         this.eventPublisher = eventPublisher;
     }
 
+    /**
+     * 发送消息的统一入口：去重、解析会话、分配 seq、落库、fanout 并发布 AI 回复事件。
+     *
+     * @param userId 真实发送者 ID，由网关鉴权后传入，避免客户端伪造
+     * @param input  客户端消息体
+     * @return 包含 clientMsgId / msgId / seq 的发送回执
+     */
     @Override
     @Transactional
     public SendMessageResp send(long userId, ChatMessage input) {
@@ -155,6 +167,9 @@ public class MessageService implements MessageApi {
         return new PullMessageResp(messages, messages.size() == limit);
     }
 
+    /**
+     * 处理投递 / 已读回执；读扩散群聊在已读 ACK 时推进用户群游标。
+     */
     @Override
     @Transactional
     public void ack(long userId, String msgId, int ackType) {

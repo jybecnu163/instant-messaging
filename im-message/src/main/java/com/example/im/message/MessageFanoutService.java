@@ -23,6 +23,9 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
+/**
+ * 消息扩散服务：根据单聊 / 群聊和写扩散 / 读扩散模式写入收件箱或游标，并触发下行推送。
+ */
 @Service
 public class MessageFanoutService {
 
@@ -42,6 +45,9 @@ public class MessageFanoutService {
         this.messageSink = messageSinkProvider.getIfAvailable();
     }
 
+    /**
+     * 按会话类型选择扩散策略：单聊写双方 inbox，群聊按扩散模式处理。
+     */
     public void fanout(long senderId, ChatMessage message) {
         if (message.getConversationType() == 2) {
             fanoutGroup(senderId, message);
@@ -111,6 +117,9 @@ public class MessageFanoutService {
                 seq, Timestamp.from(Instant.now()), userId, groupId, seq);
     }
 
+    /**
+     * 解析 extra 中的 @提醒：mentions 数组按用户 ID 处理，mentionAll 展开为全部群成员。
+     */
     private Set<Long> parseMentions(ChatMessage message, Collection<Long> groupMemberIds) {
         Set<Long> result = new LinkedHashSet<>();
         String extraJson = JsonUtils.toJson(message.getExtra());

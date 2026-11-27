@@ -20,17 +20,23 @@ INSERT IGNORE INTO im_user VALUES (19, 'sam', 'Sam', '', 1, CURRENT_TIMESTAMP, '
 INSERT IGNORE INTO im_user VALUES (20, 'tina', 'Tina', '', 1, CURRENT_TIMESTAMP, '产品部', '13800000020');
 INSERT IGNORE INTO im_user VALUES (21, 'llama', 'llama', '', 1, CURRENT_TIMESTAMP, 'AI 助手', '13800000021');
 INSERT IGNORE INTO im_user VALUES (22, 'qwen', 'qwen', '', 1, CURRENT_TIMESTAMP, 'AI 助手', '13800000022');
+INSERT IGNORE INTO im_user VALUES (23, 'tom', 'Tom', '', 1, CURRENT_TIMESTAMP, '售前组', '13800000023');
+INSERT IGNORE INTO im_user VALUES (24, 'peter', 'Peter', '', 1, CURRENT_TIMESTAMP, '售前组', '13800000024');
+INSERT IGNORE INTO im_user VALUES (25, 'quene', 'Quene', '', 1, CURRENT_TIMESTAMP, '售前组', '13800000025');
+INSERT IGNORE INTO im_user VALUES (26, 'mike', 'Mike', '', 1, CURRENT_TIMESTAMP, '售前组', '13800000026');
+INSERT IGNORE INTO im_user VALUES (27, 'samon', 'Samon', '', 1, CURRENT_TIMESTAMP, '售后组', '13800000027');
+INSERT IGNORE INTO im_user VALUES (28, 'tim', 'Tim', '', 1, CURRENT_TIMESTAMP, '售后组', '13800000028');
 
-INSERT IGNORE INTO im_group VALUES (1001, '产品讨论组', '产品需求与版本规划讨论', 1, 6, 2, 2, CURRENT_TIMESTAMP);
-INSERT IGNORE INTO im_group VALUES (1002, '研发协作组', '研发任务协作与技术方案', 2, 7, 2, 2, CURRENT_TIMESTAMP);
-INSERT IGNORE INTO im_group VALUES (1003, '设计评审组', '设计评审与视觉规范', 3, 6, 2, 2, CURRENT_TIMESTAMP);
-INSERT IGNORE INTO im_group VALUES (1004, '运营交流组', '运营活动与交流', 4, 5, 2, 2, CURRENT_TIMESTAMP);
-INSERT IGNORE INTO im_group VALUES (1005, '测试反馈组', '测试反馈与缺陷跟踪', 5, 5, 2, 2, CURRENT_TIMESTAMP);
-INSERT IGNORE INTO im_group VALUES (1006, '前端技术组', '前端技术分享', 6, 5, 2, 2, CURRENT_TIMESTAMP);
-INSERT IGNORE INTO im_group VALUES (1007, '后端技术组', '后端技术讨论', 7, 5, 2, 2, CURRENT_TIMESTAMP);
-INSERT IGNORE INTO im_group VALUES (1008, '数据分析组', '数据分析与指标复盘', 8, 5, 2, 2, CURRENT_TIMESTAMP);
-INSERT IGNORE INTO im_group VALUES (1009, '项目通知群', '项目通知发布', 1, 22, 2, 2, CURRENT_TIMESTAMP);
-INSERT IGNORE INTO im_group VALUES (1010, '闲聊灌水群', '日常闲聊灌水', 16, 6, 2, 2, CURRENT_TIMESTAMP);
+INSERT IGNORE INTO im_group (id, name, description, owner_id, member_count, fanout_mode, fanout_threshold, created_at) VALUES (1001, '产品讨论组', '产品需求与版本规划讨论', 1, 6, 2, 2, CURRENT_TIMESTAMP);
+INSERT IGNORE INTO im_group (id, name, description, owner_id, member_count, fanout_mode, fanout_threshold, created_at) VALUES (1002, '研发协作组', '研发任务协作与技术方案', 2, 7, 2, 2, CURRENT_TIMESTAMP);
+INSERT IGNORE INTO im_group (id, name, description, owner_id, member_count, fanout_mode, fanout_threshold, created_at) VALUES (1003, '设计评审组', '设计评审与视觉规范', 3, 6, 2, 2, CURRENT_TIMESTAMP);
+INSERT IGNORE INTO im_group (id, name, description, owner_id, member_count, fanout_mode, fanout_threshold, created_at) VALUES (1004, '运营交流组', '运营活动与交流', 4, 5, 2, 2, CURRENT_TIMESTAMP);
+INSERT IGNORE INTO im_group (id, name, description, owner_id, member_count, fanout_mode, fanout_threshold, created_at) VALUES (1005, '测试反馈组', '测试反馈与缺陷跟踪', 5, 5, 2, 2, CURRENT_TIMESTAMP);
+INSERT IGNORE INTO im_group (id, name, description, owner_id, member_count, fanout_mode, fanout_threshold, created_at) VALUES (1006, '前端技术组', '前端技术分享', 6, 5, 2, 2, CURRENT_TIMESTAMP);
+INSERT IGNORE INTO im_group (id, name, description, owner_id, member_count, fanout_mode, fanout_threshold, created_at) VALUES (1007, '后端技术组', '后端技术讨论', 7, 5, 2, 2, CURRENT_TIMESTAMP);
+INSERT IGNORE INTO im_group (id, name, description, owner_id, member_count, fanout_mode, fanout_threshold, created_at) VALUES (1008, '数据分析组', '数据分析与指标复盘', 8, 5, 2, 2, CURRENT_TIMESTAMP);
+INSERT IGNORE INTO im_group (id, name, description, owner_id, member_count, fanout_mode, fanout_threshold, created_at) VALUES (1009, '项目通知群', '项目通知发布', 1, 22, 2, 2, CURRENT_TIMESTAMP);
+INSERT IGNORE INTO im_group (id, name, description, owner_id, member_count, fanout_mode, fanout_threshold, created_at) VALUES (1010, '闲聊灌水群', '日常闲聊灌水', 16, 6, 2, 2, CURRENT_TIMESTAMP);
 
 INSERT IGNORE INTO im_group_member VALUES (1001, 1, 2, 1, CURRENT_TIMESTAMP);
 INSERT IGNORE INTO im_group_member VALUES (1001, 2, 0, 1, CURRENT_TIMESTAMP);

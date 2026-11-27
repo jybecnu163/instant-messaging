@@ -1,6 +1,7 @@
 package com.example.im.group;
 
 import com.example.im.common.ApiResult;
+import com.example.im.common.AuthContext;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -15,6 +16,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * 群组 REST 接口：建群、成员管理、群列表与解散操作。
+ */
 @RestController
 @RequestMapping("/api/groups")
 public class GroupController {
@@ -27,6 +31,7 @@ public class GroupController {
 
     @PostMapping
     public ApiResult<Map<String, Object>> create(@RequestBody CreateGroupRequest request) {
+        AuthContext.assertNotCustomer();
         long groupId = groupService.createGroup(
                 request.getOwnerId(), request.getName(), request.getDescription(), request.getThreshold());
         Map<String, Object> data = new LinkedHashMap<>();
@@ -37,6 +42,7 @@ public class GroupController {
 
     @PostMapping("/{groupId}/members")
     public ApiResult<Void> join(@PathVariable("groupId") long groupId, @RequestParam("userId") long userId) {
+        AuthContext.assertNotCustomer();
         groupService.joinGroup(groupId, userId);
         groupService.notifyGroupMembers(groupId);
         return ApiResult.ok();
@@ -47,22 +53,32 @@ public class GroupController {
         return ApiResult.ok(groupService.members(groupId));
     }
 
+    /**
+     * 移除群成员。operatorId 由前端传入当前登录用户，服务端再次校验是否为群主。
+     */
     @DeleteMapping("/{groupId}/members/{userId}")
     public ApiResult<Void> removeMember(@PathVariable("groupId") long groupId,
-                                        @PathVariable("userId") long userId) {
-        groupService.removeMember(groupId, userId);
+                                        @PathVariable("userId") long userId,
+                                        @RequestParam("operatorId") long operatorId) {
+        AuthContext.assertNotCustomer();
+        groupService.removeMember(groupId, userId, operatorId);
         groupService.notifyGroupMembers(groupId);
         groupService.notifyUsers(List.of(userId));
         return ApiResult.ok();
     }
 
+    /**
+     * 解散群组。先收集原成员用于推送群变更通知，再执行删除。
+     */
     @DeleteMapping("/{groupId}")
-    public ApiResult<Void> dissolve(@PathVariable("groupId") long groupId) {
+    public ApiResult<Void> dissolve(@PathVariable("groupId") long groupId,
+                                    @RequestParam("operatorId") long operatorId) {
+        AuthContext.assertNotCustomer();
         List<Long> userIds = new ArrayList<>();
         for (GroupMember member : groupService.members(groupId)) {
             userIds.add(member.getUserId());
         }
-        groupService.dissolveGroup(groupId);
+        groupService.dissolveGroup(groupId, operatorId);
         groupService.notifyUsers(userIds);
         return ApiResult.ok();
     }

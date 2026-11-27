@@ -11,6 +11,9 @@ import org.springframework.web.client.RestClient;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * 基于本地 Ollama /api/chat 的 AI 客户端实现。
+ */
 @Component
 public class OllamaClient implements AiClient {
 
@@ -28,6 +31,9 @@ public class OllamaClient implements AiClient {
         this.qwenModel = qwenModel;
     }
 
+    /**
+     * 调用本地 Ollama /api/chat；按 role 选择模型，失败时返回友好降级文案。
+     */
     @Override
     public String chat(String role, String prompt) {
         String model = "qwen".equalsIgnoreCase(role) ? qwenModel : llamaModel;
@@ -59,6 +65,9 @@ public class OllamaClient implements AiClient {
         }
     }
 
+    /**
+     * 兼容 /api/chat 与 /api/generate 两种响应结构，提取模型输出文本。
+     */
     private String extractContent(Map<String, Object> response) {
         if (response == null) {
             return "";

@@ -1,6 +1,7 @@
 package com.example.im.conversation;
 
 import com.example.im.common.ApiResult;
+import com.example.im.common.AuthContext;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -20,6 +21,7 @@ public class ConversationController {
 
     @GetMapping
     public ApiResult<List<Conversation>> list(@RequestParam("userId") long userId) {
+        AuthContext.assertSameUser(userId);
         return ApiResult.ok(conversationService.list(userId));
     }
 }
