@@ -26,6 +26,7 @@ public class GroupService {
     private static final RowMapper<Group> GROUP_MAPPER = (rs, rowNum) -> new Group(
             rs.getLong("id"),
             rs.getString("name"),
+            rs.getString("description"),
             rs.getLong("owner_id"),
             rs.getInt("member_count"),
             rs.getInt("fanout_mode"),
@@ -55,12 +56,18 @@ public class GroupService {
 
     @Transactional
     public long createGroup(long ownerId, String name, Integer threshold) {
+        return createGroup(ownerId, name, "", threshold);
+    }
+
+    @Transactional
+    public long createGroup(long ownerId, String name, String description, Integer threshold) {
         long groupId = idGenerator.nextId();
         int effectiveThreshold = threshold == null || threshold <= 0 ? 200 : threshold;
+        String groupDescription = description == null ? "" : description;
         jdbcTemplate.update(
-                "INSERT INTO im_group (id, name, owner_id, member_count, fanout_mode, fanout_threshold, created_at) " +
-                        "VALUES (?, ?, ?, 1, 1, ?, ?)",
-                groupId, name, ownerId, effectiveThreshold, Timestamp.from(Instant.now()));
+                "INSERT INTO im_group (id, name, description, owner_id, member_count, fanout_mode, fanout_threshold, created_at) " +
+                        "VALUES (?, ?, ?, ?, 1, 1, ?, ?)",
+                groupId, name, groupDescription, ownerId, effectiveThreshold, Timestamp.from(Instant.now()));
         jdbcTemplate.update(
                 "INSERT INTO im_group_member (group_id, user_id, role, joined_at) VALUES (?, ?, 2, ?)",
                 groupId, ownerId, Timestamp.from(Instant.now()));
@@ -179,20 +186,20 @@ public class GroupService {
 
     public List<Group> allGroups() {
         return jdbcTemplate.query(
-                "SELECT id, name, owner_id, member_count, fanout_mode, fanout_threshold FROM im_group ORDER BY id",
+                "SELECT id, name, description, owner_id, member_count, fanout_mode, fanout_threshold FROM im_group ORDER BY id",
                 GROUP_MAPPER);
     }
 
     public Group getGroup(long groupId) {
         List<Group> groups = jdbcTemplate.query(
-                "SELECT id, name, owner_id, member_count, fanout_mode, fanout_threshold FROM im_group WHERE id = ?",
+                "SELECT id, name, description, owner_id, member_count, fanout_mode, fanout_threshold FROM im_group WHERE id = ?",
                 GROUP_MAPPER, groupId);
         return groups.isEmpty() ? null : groups.get(0);
     }
 
     public List<Group> groupsOfUser(long userId) {
         return jdbcTemplate.query(
-                "SELECT g.id, g.name, g.owner_id, g.member_count, g.fanout_mode, g.fanout_threshold " +
+                "SELECT g.id, g.name, g.description, g.owner_id, g.member_count, g.fanout_mode, g.fanout_threshold " +
                         "FROM im_group g JOIN im_group_member m ON m.group_id = g.id " +
                         "WHERE m.user_id = ? AND m.status = 1 ORDER BY g.id",
                 GROUP_MAPPER, userId);

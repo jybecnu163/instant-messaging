@@ -35,6 +35,8 @@ public class AuthService {
     }
 
     public void logout(String token) {
-        tokens.remove(token);
+        if (token != null) {
+            tokens.remove(token);
+        }
     }
 }

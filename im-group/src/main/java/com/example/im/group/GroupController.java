@@ -27,7 +27,8 @@ public class GroupController {
 
     @PostMapping
     public ApiResult<Map<String, Object>> create(@RequestBody CreateGroupRequest request) {
-        long groupId = groupService.createGroup(request.getOwnerId(), request.getName(), request.getThreshold());
+        long groupId = groupService.createGroup(
+                request.getOwnerId(), request.getName(), request.getDescription(), request.getThreshold());
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("groupId", String.valueOf(groupId));
         data.put("conversationId", "G_" + groupId);
@@ -74,6 +75,7 @@ public class GroupController {
     public static class CreateGroupRequest {
         private long ownerId;
         private String name;
+        private String description;
         private Integer threshold;
 
         public long getOwnerId() {
@@ -90,6 +92,14 @@ public class GroupController {
 
         public void setName(String name) {
             this.name = name;
+        }
+
+        public String getDescription() {
+            return description;
+        }
+
+        public void setDescription(String description) {
+            this.description = description;
         }
 
         public Integer getThreshold() {

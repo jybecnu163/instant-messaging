@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -71,7 +72,7 @@ public class MessageFanoutService {
             }
         } else {
             updateCursor(senderId, group.getId(), message.getSeq());
-            Set<Long> mentioned = parseMentions(message);
+            Set<Long> mentioned = parseMentions(message, memberIds);
             for (long memberId : mentioned) {
                 if (memberIds.contains(memberId)) {
                     writeInbox(memberId, message, memberId == senderId);
@@ -110,16 +111,20 @@ public class MessageFanoutService {
                 seq, Timestamp.from(Instant.now()), userId, groupId, seq);
     }
 
-    private Set<Long> parseMentions(ChatMessage message) {
+    private Set<Long> parseMentions(ChatMessage message, Collection<Long> groupMemberIds) {
         Set<Long> result = new LinkedHashSet<>();
-        String extra = JsonUtils.toJson(message.getExtra());
-        JsonNode node = JsonUtils.mapper().valueToTree(extra);
+        String extraJson = JsonUtils.toJson(message.getExtra());
         try {
-            JsonNode mentions = JsonUtils.mapper().readTree(extra).get("mentions");
+            JsonNode root = JsonUtils.mapper().readTree(extraJson);
+            JsonNode mentions = root.get("mentions");
             if (mentions != null && mentions.isArray()) {
                 for (JsonNode item : mentions) {
                     result.add(item.asLong());
                 }
+            }
+            JsonNode mentionAll = root.get("mentionAll");
+            if (mentionAll != null && mentionAll.asBoolean(false) && groupMemberIds != null) {
+                result.addAll(groupMemberIds);
             }
         } catch (Exception ignored) {
             // extra 中 mentions 不是合法 JSON 数组时忽略

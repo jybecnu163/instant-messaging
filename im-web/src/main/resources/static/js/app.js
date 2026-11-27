@@ -12,6 +12,7 @@ let lastSeqMap = {};
 let messagesMap = {};
 let seenMessageKeys = {};
 let pendingMentionIds = new Set();
+let pendingMentionAll = false;
 let mentionQueryStart = -1;
 let mentionRequestId = 0;
 let mentionActiveIndex = 0;
@@ -55,6 +56,43 @@ async function login() {
   loadDepartmentState();
   connectWs();
   await refreshSidebar();
+}
+
+async function logout() {
+  const currentToken = token;
+  token = null;
+  if (currentToken) {
+    try {
+      await api('/api/auth/logout?token=' + encodeURIComponent(currentToken), { method: 'POST' });
+    } catch (e) {
+      console.warn('登出请求失败', e);
+    }
+  }
+  if (ws) {
+    try { ws.close(); } catch (e) { /* 忽略关闭异常 */ }
+    ws = null;
+  }
+  pendingPackets = [];
+  users = [];
+  groups = [];
+  conversationByKey = {};
+  unreadByKey = {};
+  currentConversation = null;
+  currentGroupId = null;
+  lastSeqMap = {};
+  messagesMap = {};
+  seenMessageKeys = {};
+  pendingMentionIds.clear();
+  pendingMentionAll = false;
+  mentionMembersCache = {};
+  selectedCreateGroupUserIds.clear();
+  groupCandidateUsers = [];
+  $('textInput').value = '';
+  closeGroupModal();
+  closeGroupManageModal();
+  hideMentionPopup();
+  $('app').classList.add('hidden');
+  $('loginPanel').classList.remove('hidden');
 }
 
 function connectWs() {
@@ -309,12 +347,20 @@ function openGroupById(groupId) {
 function openConversation(conversationId, name) {
   currentConversation = conversationId;
   currentGroupId = conversationId.startsWith('G_') ? conversationId.substring(2) : null;
+  pendingMentionIds.clear();
+  pendingMentionAll = false;
+  const group = currentGroupId
+    ? groups.find(g => String(g.id) === String(currentGroupId))
+    : null;
+  const description = group && group.description ? group.description : '';
   const manageButton = currentGroupId
     ? '<button class="header-action" onclick="openGroupManageModal()">群管理</button>' : '';
   $('chatHeader').innerHTML =
     `<span class="avatar header-avatar">${escapeHtml(initial(name))}</span>` +
     `<span><div class="header-title">${escapeHtml(name)}</div>` +
-    `<div class="header-sub">会话 ID：${escapeHtml(conversationId)}</div></span>` + manageButton;
+    `<div class="header-sub">会话 ID：${escapeHtml(conversationId)}</div>` +
+    (description ? `<div class="header-desc">群说明：${escapeHtml(description)}</div>` : '') +
+    `</span>` + manageButton;
   clearUnreadForConversation(conversationId);
   renderSidebar();
   if (!messagesMap[conversationId]) {
@@ -346,6 +392,10 @@ function matchesUserKeyword(user, keyword) {
     displayNameWithDepartment(user.id)
   ].join(' ').toLowerCase();
   return text.includes(keyword);
+}
+
+function mentionDisplayName(user) {
+  return String(user.id) === 'all' ? '@全体成员' : '@' + displayNameWithDepartment(user.id);
 }
 
 function messageKey(message) {
@@ -494,6 +544,10 @@ function baseMessage() {
     message.extra.mentions = Array.from(pendingMentionIds);
     pendingMentionIds.clear();
   }
+  if (group && pendingMentionAll) {
+    message.extra.mentionAll = true;
+  }
+  pendingMentionAll = false;
   return message;
 }
 
@@ -562,7 +616,8 @@ async function loadMentionCandidates() {
     const memberIds = new Set(members.map(m => Number(m.userId)));
     mentionMembersCache[currentGroupId] = users.filter(u => u.id !== userId && memberIds.has(Number(u.id)));
   }
-  return mentionMembersCache[currentGroupId];
+  const allCandidate = { id: 'all', username: 'all', nickname: '全体成员', department: '群成员' };
+  return [allCandidate].concat(mentionMembersCache[currentGroupId]);
 }
 
 async function updateMentionPopup() {
@@ -585,10 +640,11 @@ async function updateMentionPopup() {
     popup.innerHTML = '<div class="mention-empty">无匹配成员</div>';
   } else {
     popup.innerHTML = filtered.map(u => {
-      const name = u.nickname || u.username;
+      const label = mentionDisplayName(u);
+      const avatarText = String(u.id) === 'all' ? '全' : initial(u.nickname || u.username);
       return `<div class="mention-item" onclick="selectMention('${u.id}')">` +
-        `<span class="avatar">${escapeHtml(initial(name))}</span>` +
-        `<span>${escapeHtml(displayNameWithDepartment(u.id))}</span></div>`;
+        `<span class="avatar">${escapeHtml(avatarText)}</span>` +
+        `<span>${escapeHtml(label)}</span></div>`;
     }).join('');
   }
   popup.classList.remove('hidden');
@@ -598,16 +654,22 @@ async function updateMentionPopup() {
 
 function selectMention(selectUserId) {
   const input = $('textInput');
-  const user = users.find(u => Number(u.id) === Number(selectUserId));
-  if (!user || mentionQueryStart < 0) { return; }
+  if (mentionQueryStart < 0) { return; }
+  const isAll = String(selectUserId) === 'all';
+  const user = isAll ? null : users.find(u => Number(u.id) === Number(selectUserId));
+  if (!isAll && !user) { return; }
   const caret = input.selectionStart;
   const before = input.value.substring(0, mentionQueryStart);
   const after = input.value.substring(caret);
-  const insert = '@' + (user.nickname || user.username) + ' ';
+  const insert = isAll ? '@全体成员 ' : '@' + (user.nickname || user.username) + ' ';
   input.value = before + insert + after;
   const position = before.length + insert.length;
   input.setSelectionRange(position, position);
-  pendingMentionIds.add(Number(user.id));
+  if (isAll) {
+    pendingMentionAll = true;
+  } else {
+    pendingMentionIds.add(Number(user.id));
+  }
   hideMentionPopup();
   autoResizeInput();
   input.focus();
@@ -650,7 +712,11 @@ function applySectionState() {
 function sendText() {
   const input = $('textInput');
   const text = input.value.trim();
-  if (!text) { return; }
+  if (!text) {
+    pendingMentionAll = false;
+    return;
+  }
+  pendingMentionAll = Boolean(currentGroupId) && /@全体成员|@all\b/i.test(text);
   const message = baseMessage();
   message.content = text;
   appendMessage({
@@ -674,6 +740,7 @@ async function sendPickedFile() {
     form.append('duration', String(Number(answer || 0)));
   }
   const uploaded = await api('/api/files/upload', { method: 'POST', body: form });
+  pendingMentionAll = false;
   const message = baseMessage();
   message.msgType = uploaded.msgType;
   message.content = '[' + uploaded.msgType + ']';
@@ -696,6 +763,7 @@ function openGroupModal() {
   selectedCreateGroupUserIds = new Set();
   const search = $('groupUserSearch');
   if (search) { search.value = ''; }
+  $('groupDescription').value = '';
   renderGroupUserOptions();
   $('groupModal').classList.remove('hidden');
 }
@@ -727,16 +795,18 @@ function closeGroupModal() {
 async function submitCreateGroup() {
   const name = $('groupName').value.trim();
   if (!name) { alert('请输入群名称'); return; }
+  const description = $('groupDescription').value.trim();
   const selected = Array.from(selectedCreateGroupUserIds);
   const created = await api('/api/groups', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ownerId: userId, name: name, threshold: 2 })
+    body: JSON.stringify({ ownerId: userId, name: name, description: description, threshold: 2 })
   });
   for (const memberId of selected) {
     await api('/api/groups/' + created.groupId + '/members?userId=' + memberId, { method: 'POST' });
   }
   $('groupName').value = '';
+  $('groupDescription').value = '';
   selectedCreateGroupUserIds.clear();
   closeGroupModal();
   await refreshSidebar();

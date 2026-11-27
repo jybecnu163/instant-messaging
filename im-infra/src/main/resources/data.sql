@@ -19,16 +19,16 @@ MERGE INTO im_user KEY(id) VALUES (18, 'rachel', 'Rachel', '', 1, CURRENT_TIMEST
 MERGE INTO im_user KEY(id) VALUES (19, 'sam', 'Sam', '', 1, CURRENT_TIMESTAMP, '运营部', '13800000019');
 MERGE INTO im_user KEY(id) VALUES (20, 'tina', 'Tina', '', 1, CURRENT_TIMESTAMP, '产品部', '13800000020');
 
-MERGE INTO im_group KEY(id) VALUES (1001, '产品讨论组', 1, 4, 2, 2, CURRENT_TIMESTAMP);
-MERGE INTO im_group KEY(id) VALUES (1002, '研发协作组', 2, 5, 2, 2, CURRENT_TIMESTAMP);
-MERGE INTO im_group KEY(id) VALUES (1003, '设计评审组', 3, 4, 2, 2, CURRENT_TIMESTAMP);
-MERGE INTO im_group KEY(id) VALUES (1004, '运营交流组', 4, 3, 2, 2, CURRENT_TIMESTAMP);
-MERGE INTO im_group KEY(id) VALUES (1005, '测试反馈组', 5, 3, 2, 2, CURRENT_TIMESTAMP);
-MERGE INTO im_group KEY(id) VALUES (1006, '前端技术组', 6, 3, 2, 2, CURRENT_TIMESTAMP);
-MERGE INTO im_group KEY(id) VALUES (1007, '后端技术组', 7, 3, 2, 2, CURRENT_TIMESTAMP);
-MERGE INTO im_group KEY(id) VALUES (1008, '数据分析组', 8, 3, 2, 2, CURRENT_TIMESTAMP);
-MERGE INTO im_group KEY(id) VALUES (1009, '项目通知群', 1, 20, 2, 2, CURRENT_TIMESTAMP);
-MERGE INTO im_group KEY(id) VALUES (1010, '闲聊灌水群', 16, 4, 2, 2, CURRENT_TIMESTAMP);
+MERGE INTO im_group KEY(id) VALUES (1001, '产品讨论组', '产品需求与版本规划讨论', 1, 4, 2, 2, CURRENT_TIMESTAMP);
+MERGE INTO im_group KEY(id) VALUES (1002, '研发协作组', '研发任务协作与技术方案', 2, 5, 2, 2, CURRENT_TIMESTAMP);
+MERGE INTO im_group KEY(id) VALUES (1003, '设计评审组', '设计评审与视觉规范', 3, 4, 2, 2, CURRENT_TIMESTAMP);
+MERGE INTO im_group KEY(id) VALUES (1004, '运营交流组', '运营活动与交流', 4, 3, 2, 2, CURRENT_TIMESTAMP);
+MERGE INTO im_group KEY(id) VALUES (1005, '测试反馈组', '测试反馈与缺陷跟踪', 5, 3, 2, 2, CURRENT_TIMESTAMP);
+MERGE INTO im_group KEY(id) VALUES (1006, '前端技术组', '前端技术分享', 6, 3, 2, 2, CURRENT_TIMESTAMP);
+MERGE INTO im_group KEY(id) VALUES (1007, '后端技术组', '后端技术讨论', 7, 3, 2, 2, CURRENT_TIMESTAMP);
+MERGE INTO im_group KEY(id) VALUES (1008, '数据分析组', '数据分析与指标复盘', 8, 3, 2, 2, CURRENT_TIMESTAMP);
+MERGE INTO im_group KEY(id) VALUES (1009, '项目通知群', '项目通知发布', 1, 20, 2, 2, CURRENT_TIMESTAMP);
+MERGE INTO im_group KEY(id) VALUES (1010, '闲聊灌水群', '日常闲聊灌水', 16, 4, 2, 2, CURRENT_TIMESTAMP);
 
 MERGE INTO im_group_member KEY(group_id, user_id) VALUES (1001, 1, 2, 1, CURRENT_TIMESTAMP);
 MERGE INTO im_group_member KEY(group_id, user_id) VALUES (1001, 2, 0, 1, CURRENT_TIMESTAMP);

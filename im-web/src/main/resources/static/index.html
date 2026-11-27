@@ -26,6 +26,7 @@
                 <span id="meName">当前用户</span>
                 <span class="online-dot"></span>
             </div>
+            <button id="logoutBtn" class="logout-btn" onclick="logout()" title="登出">登出</button>
         </div>
 
         <div class="section-head" onclick="toggleSection('user')">
@@ -70,6 +71,8 @@
     <div class="modal-card">
         <h3>新建群组</h3>
         <input id="groupName" placeholder="请输入群名称">
+        <div class="modal-hint">群说明</div>
+        <textarea id="groupDescription" rows="2" placeholder="请输入群说明（选填）"></textarea>
         <div class="modal-hint">选择要加入的用户</div>
         <input id="groupUserSearch" class="section-search" placeholder="搜索用户、部门" oninput="renderGroupUserOptions()">
         <div id="groupUserOptions" class="modal-options"></div>

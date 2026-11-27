@@ -2,6 +2,7 @@ package com.example.im.auth;
 
 import com.example.im.common.ApiResult;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -26,5 +27,11 @@ public class AuthController {
         data.put("token", token);
         data.put("username", username);
         return ApiResult.ok(data);
+    }
+
+    @PostMapping("/logout")
+    public ApiResult<Void> logout(@RequestParam("token") String token) {
+        authService.logout(token);
+        return ApiResult.ok();
     }
 }

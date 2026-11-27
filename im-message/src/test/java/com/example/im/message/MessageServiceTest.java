@@ -142,6 +142,39 @@ class MessageServiceTest {
         assertEquals(0, carolInboxRows);
     }
 
+    @Test
+    void createsGroupWithDescription() {
+        long groupId = groupService.createGroup(1L, "说明测试群", "这是群说明", 200);
+        assertEquals("这是群说明", groupService.getGroup(groupId).getDescription());
+    }
+
+    @Test
+    void mentionAllInReadDiffusionGroupWritesInboxForEveryMember() {
+        long groupId = groupService.createGroup(1L, "@all测试群", 1);
+        groupService.joinGroup(groupId, 2L);
+        groupService.joinGroup(groupId, 3L);
+
+        ChatMessage message = new ChatMessage();
+        message.setMsgId("mention-all-test-1");
+        message.setConversationType(2);
+        message.setGroupId(groupId);
+        message.setMsgType(MsgType.TEXT);
+        message.setContent("@全体成员 请查看通知");
+        message.setExtra(Map.of("clientMsgId", "mention-all-test-1", "mentionAll", true));
+
+        SendMessageResp response = messageService.send(1L, message);
+        long msgId = Long.parseLong(response.getMsgId());
+        assertEquals(1, countInbox(2L, msgId));
+        assertEquals(1, countInbox(3L, msgId));
+    }
+
+    private int countInbox(long userId, long msgId) {
+        Integer rows = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM im_user_inbox WHERE user_id = ? AND msg_id = ?",
+                Integer.class, userId, msgId);
+        return rows == null ? 0 : rows;
+    }
+
     private Conversation findConversation(long userId, String conversationId) {
         return conversationService.list(userId).stream()
                 .filter(c -> conversationId.equals(c.getId()))

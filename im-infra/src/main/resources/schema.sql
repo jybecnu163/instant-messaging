@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS im_device (
 CREATE TABLE IF NOT EXISTS im_group (
     id BIGINT PRIMARY KEY,
     name VARCHAR(128) NOT NULL,
+    description VARCHAR(500) DEFAULT '',
     owner_id BIGINT NOT NULL,
     member_count INT DEFAULT 0,
     fanout_mode TINYINT DEFAULT 1,
