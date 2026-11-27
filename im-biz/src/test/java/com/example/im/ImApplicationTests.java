@@ -31,7 +31,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = {"im.gateway.enabled=false"})
+@SpringBootTest(properties = {"im.gateway.enabled=false", "im.ai.enabled=false"})
 @AutoConfigureMockMvc
 @Import(ImApplicationTests.TestSinkConfig.class)
 class ImApplicationTests {

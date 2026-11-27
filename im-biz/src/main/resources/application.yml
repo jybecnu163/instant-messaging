@@ -5,21 +5,29 @@ spring:
   application:
     name: instant-messaging
   datasource:
-    url: jdbc:h2:mem:im;MODE=MySQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE
-    driver-class-name: org.h2.Driver
-    username: sa
-    password:
+    url: jdbc:mysql://localhost:3306/im?useUnicode=true&characterEncoding=utf8
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: root
+    password: pass
   sql:
     init:
       mode: always
-      schema-locations: classpath:schema.sql
-      data-locations: classpath:data.sql
+      schema-locations: classpath:mysql/schema.sql
+      data-locations: classpath:mysql/data.sql
   servlet:
     multipart:
       max-file-size: 20MB
       max-request-size: 20MB
 
 im:
+  ai:
+    enabled: true
+    llama-user-id: 21
+    qwen-user-id: 22
+    ollama:
+      base-url: http://localhost:11434
+      llama-model: llama3.1:8b
+      qwen-model: qwen3-coder:30b
   gateway:
     enabled: true
     port: 8081

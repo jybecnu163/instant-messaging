@@ -13,6 +13,7 @@ import com.example.im.protocol.ChatMessage;
 import com.example.im.protocol.MessageApi;
 import com.example.im.protocol.PullMessageResp;
 import com.example.im.protocol.SendMessageResp;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Service;
@@ -61,19 +62,22 @@ public class MessageService implements MessageApi {
     private final GroupService groupService;
     private final DedupeService dedupeService;
     private final MessageFanoutService fanoutService;
+    private final ApplicationEventPublisher eventPublisher;
 
     public MessageService(JdbcTemplate jdbcTemplate,
                           SequenceService sequenceService,
                           ConversationService conversationService,
                           GroupService groupService,
                           DedupeService dedupeService,
-                          MessageFanoutService fanoutService) {
+                          MessageFanoutService fanoutService,
+                          ApplicationEventPublisher eventPublisher) {
         this.jdbcTemplate = jdbcTemplate;
         this.sequenceService = sequenceService;
         this.conversationService = conversationService;
         this.groupService = groupService;
         this.dedupeService = dedupeService;
         this.fanoutService = fanoutService;
+        this.eventPublisher = eventPublisher;
     }
 
     @Override
@@ -123,6 +127,10 @@ public class MessageService implements MessageApi {
 
         SendMessageResp response = new SendMessageResp(clientMsgId, String.valueOf(msgId), seq, now);
         dedupeService.remember(userId, clientMsgId, response);
+        Long groupId = stored.getConversationType() == 2 ? stored.getGroupId() : null;
+        eventPublisher.publishEvent(new AiReplyEvent(
+                userId, clientMsgId, String.valueOf(msgId), stored.getConversationType(),
+                groupId, stored.getToUserId(), stored.getContent(), stored.getExtra()));
         return response;
     }
 
