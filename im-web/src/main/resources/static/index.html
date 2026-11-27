@@ -21,20 +21,22 @@
         <div class="sidebar-brand">
             <span class="brand-mark small">IM</span>
             <span class="brand-text">即时通讯</span>
-        </div>
-        <div class="me">
-            <span class="avatar me-avatar">我</span>
-            <span id="meName">当前用户</span>
-            <span class="online-dot"></span>
+            <div class="me compact">
+                <span class="avatar me-avatar">我</span>
+                <span id="meName">当前用户</span>
+                <span class="online-dot"></span>
+            </div>
         </div>
 
-        <div class="section-head">
+        <div class="section-head" onclick="toggleSection('user')">
             <h3>用户</h3>
+            <span id="userToggle" class="section-toggle">▾</span>
         </div>
         <div id="userList" class="contact-list"></div>
 
-        <div class="section-head">
+        <div class="section-head" onclick="toggleSection('group')">
             <h3>群组</h3>
+            <span id="groupToggle" class="section-toggle">▾</span>
         </div>
         <div id="groupList" class="contact-list"></div>
 
@@ -53,8 +55,11 @@
                 <input id="fileInput" type="file" onchange="sendPickedFile()">
                 附件
             </label>
-            <input id="textInput" placeholder="输入消息，回车发送" onkeydown="if(event.key==='Enter')sendText()">
+            <textarea id="textInput" rows="1" placeholder="输入消息，@提醒成员，回车发送，Shift + Enter 换行"
+                      onkeydown="handleInputKeydown(event)"
+                      oninput="handleInputChange()"></textarea>
             <button onclick="sendText()">发送</button>
+            <div id="mentionPopup" class="mention-popup hidden"></div>
         </div>
     </main>
 </div>
@@ -68,6 +73,19 @@
         <div class="modal-actions">
             <button onclick="submitCreateGroup()">创建</button>
             <button class="secondary" onclick="closeGroupModal()">取消</button>
+        </div>
+    </div>
+</div>
+<div id="groupManageModal" class="modal hidden">
+    <div class="modal-card wide">
+        <h3 id="groupManageTitle">群管理</h3>
+        <div class="modal-hint">群成员</div>
+        <div id="groupMemberList" class="member-list"></div>
+        <div class="modal-hint">添加成员</div>
+        <div id="groupCandidateList" class="modal-options"></div>
+        <div class="modal-actions">
+            <button class="danger" onclick="dissolveCurrentGroup()">解散群组</button>
+            <button class="secondary" onclick="closeGroupManageModal()">关闭</button>
         </div>
     </div>
 </div>

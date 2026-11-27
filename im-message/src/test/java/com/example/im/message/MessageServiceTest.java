@@ -11,8 +11,10 @@ import com.example.im.protocol.SendMessageResp;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -32,6 +34,9 @@ class MessageServiceTest {
 
     @Autowired
     private ConversationService conversationService;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @Test
     void sendsSingleChatMessage() {
@@ -104,11 +109,43 @@ class MessageServiceTest {
         SendMessageResp response = messageService.send(1L, message);
         assertEquals("group-unread-test-1", response.getClientMsgId());
 
-        List<Conversation> conversations = conversationService.list(2L);
-        assertFalse(conversations.isEmpty());
-        assertEquals(1L, conversations.get(0).getUnread());
+        String conversationId = ConversationIds.group(groupId);
+        assertEquals(1L, findConversation(2L, conversationId).getUnread());
 
         messageService.ack(2L, response.getMsgId(), 2);
-        assertEquals(0L, conversationService.list(2L).get(0).getUnread());
+        assertEquals(0L, findConversation(2L, conversationId).getUnread());
+    }
+
+    @Test
+    void mentionInReadDiffusionGroupWritesInboxForMentionedUser() {
+        long groupId = groupService.createGroup(1L, "@提醒测试群", 1);
+        groupService.joinGroup(groupId, 2L);
+        groupService.joinGroup(groupId, 3L);
+
+        ChatMessage message = new ChatMessage();
+        message.setMsgId("mention-test-1");
+        message.setConversationType(2);
+        message.setGroupId(groupId);
+        message.setMsgType(MsgType.TEXT);
+        message.setContent("@Bob 看一下");
+        message.setExtra(Map.of("clientMsgId", "mention-test-1", "mentions", List.of(2L)));
+
+        SendMessageResp response = messageService.send(1L, message);
+
+        Integer bobInboxRows = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM im_user_inbox WHERE user_id = 2 AND msg_id = ?",
+                Integer.class, Long.parseLong(response.getMsgId()));
+        Integer carolInboxRows = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM im_user_inbox WHERE user_id = 3 AND msg_id = ?",
+                Integer.class, Long.parseLong(response.getMsgId()));
+        assertEquals(1, bobInboxRows);
+        assertEquals(0, carolInboxRows);
+    }
+
+    private Conversation findConversation(long userId, String conversationId) {
+        return conversationService.list(userId).stream()
+                .filter(c -> conversationId.equals(c.getId()))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("未找到会话 " + conversationId));
     }
 }

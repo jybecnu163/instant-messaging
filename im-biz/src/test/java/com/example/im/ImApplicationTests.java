@@ -2,6 +2,7 @@ package com.example.im;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.example.im.conversation.Conversation;
 import com.example.im.conversation.ConversationService;
 import com.example.im.group.GroupService;
 import com.example.im.message.MessageService;
@@ -22,7 +23,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -65,8 +68,8 @@ class ImApplicationTests {
         message.setContent("hello");
         messageService.send(1L, message);
 
-        assertEquals("Bob", conversationService.list(1L).get(0).getName());
-        assertEquals("Alice", conversationService.list(2L).get(0).getName());
+        assertEquals("Bob", findConversation(1L, "P_1_2").getName());
+        assertEquals("Alice", findConversation(2L, "P_1_2").getName());
     }
 
     @Test
@@ -84,6 +87,27 @@ class ImApplicationTests {
                         .param("userId", "2"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0));
+    }
+
+    @Test
+    void removesMemberAndDissolvesGroup() throws Exception {
+        String response = mockMvc.perform(post("/api/groups")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"ownerId\":1,\"name\":\"管理测试群\",\"threshold\":2}"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String groupId = objectMapper.readTree(response).at("/data/groupId").asText();
+        groupService.joinGroup(Long.parseLong(groupId), 2L);
+
+        mockMvc.perform(delete("/api/groups/" + groupId + "/members/2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0));
+        assertEquals(1, groupService.members(Long.parseLong(groupId)).size());
+
+        mockMvc.perform(delete("/api/groups/" + groupId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0));
+        assertNull(groupService.getGroup(Long.parseLong(groupId)));
     }
 
     @Test
@@ -111,6 +135,13 @@ class ImApplicationTests {
                         .param("limit", "10"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0));
+    }
+
+    private Conversation findConversation(long userId, String conversationId) {
+        return conversationService.list(userId).stream()
+                .filter(c -> conversationId.equals(c.getId()))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("未找到会话 " + conversationId));
     }
 
     @TestConfiguration

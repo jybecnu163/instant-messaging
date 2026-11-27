@@ -7,9 +7,15 @@ let groups = [];
 let conversationByKey = {};
 let unreadByKey = {};
 let currentConversation = null;
+let currentGroupId = null;
 let lastSeqMap = {};
 let messagesMap = {};
 let seenMessageKeys = {};
+let pendingMentionIds = new Set();
+let mentionQueryStart = -1;
+let mentionRequestId = 0;
+let mentionActiveIndex = 0;
+let mentionMembersCache = {};
 
 function $(id) { return document.getElementById(id); }
 
@@ -41,6 +47,7 @@ async function login() {
   $('meName').textContent = username + ' (' + userId + ')';
   $('loginPanel').classList.add('hidden');
   $('app').classList.remove('hidden');
+  applySectionState();
   connectWs();
   await refreshSidebar();
 }
@@ -229,10 +236,13 @@ function openGroupById(groupId) {
 
 function openConversation(conversationId, name) {
   currentConversation = conversationId;
+  currentGroupId = conversationId.startsWith('G_') ? conversationId.substring(2) : null;
+  const manageButton = currentGroupId
+    ? '<button class="header-action" onclick="openGroupManageModal()">群管理</button>' : '';
   $('chatHeader').innerHTML =
     `<span class="avatar header-avatar">${escapeHtml(initial(name))}</span>` +
     `<span><div class="header-title">${escapeHtml(name)}</div>` +
-    `<div class="header-sub">会话 ID：${escapeHtml(conversationId)}</div></span>`;
+    `<div class="header-sub">会话 ID：${escapeHtml(conversationId)}</div></span>` + manageButton;
   clearUnreadForConversation(conversationId);
   renderSidebar();
   if (!messagesMap[conversationId]) {
@@ -259,6 +269,22 @@ function sortMessages(list) {
     const timeB = Number(b.createdAt || 0);
     return timeA === timeB ? (a.seq || 0) - (b.seq || 0) : timeA - timeB;
   });
+}
+
+function pad2(value) {
+  return value < 10 ? '0' + value : String(value);
+}
+
+function dateKey(timestamp) {
+  const date = new Date(Number(timestamp || 0));
+  return date.getFullYear() + '-' + pad2(date.getMonth() + 1) + '-' + pad2(date.getDate());
+}
+
+function dateLabel(timestamp) {
+  const key = dateKey(timestamp);
+  if (key === dateKey(Date.now())) { return '今天'; }
+  if (key === dateKey(Date.now() - 86400000)) { return '昨天'; }
+  return key;
 }
 
 function updateLastSeq(conversationId, seq) {
@@ -317,7 +343,15 @@ function renderMessages() {
       '<p>还没有消息，发送第一条消息开始聊天</p></div>';
     return;
   }
-  container.innerHTML = list.map(m => {
+  const parts = [];
+  let lastDateKey = null;
+  list.forEach(m => {
+    const currentDateKey = dateKey(m.createdAt);
+    if (currentDateKey !== lastDateKey) {
+      parts.push('<div class="date-divider"><span>' +
+        escapeHtml(dateLabel(m.createdAt)) + '</span></div>');
+      lastDateKey = currentDateKey;
+    }
     const mine = m.fromUserId === userId;
     const sender = displayName(m.fromUserId);
     const time = m.createdAt ? new Date(m.createdAt).toLocaleTimeString() : '';
@@ -331,11 +365,12 @@ function renderMessages() {
     } else {
       body = escapeHtml(m.content);
     }
-    return `<div class="msg ${mine ? 'mine' : ''}">` +
+    parts.push(`<div class="msg ${mine ? 'mine' : ''}">` +
       `<span class="msg-avatar">${escapeHtml(initial(sender))}</span>` +
       `<div class="msg-content"><div class="meta">${escapeHtml(sender)} · ${time}</div>` +
-      `<div class="bubble">${body}</div></div></div>`;
-  }).join('');
+      `<div class="bubble">${body}</div></div></div>`);
+  });
+  container.innerHTML = parts.join('');
   container.scrollTop = container.scrollHeight;
 }
 
@@ -365,7 +400,160 @@ function baseMessage() {
     const parts = currentConversation.substring(2).split('_').map(Number);
     message.toUserId = parts[0] === userId ? parts[1] : parts[0];
   }
+  if (pendingMentionIds.size > 0) {
+    message.extra.mentions = Array.from(pendingMentionIds);
+    pendingMentionIds.clear();
+  }
   return message;
+}
+
+function autoResizeInput() {
+  const input = $('textInput');
+  if (!input) { return; }
+  input.style.height = 'auto';
+  input.style.height = Math.min(input.scrollHeight, 120) + 'px';
+}
+
+function hideMentionPopup() {
+  $('mentionPopup').classList.add('hidden');
+  mentionQueryStart = -1;
+}
+
+function handleInputChange() {
+  autoResizeInput();
+  updateMentionPopup();
+}
+
+function handleInputKeydown(event) {
+  const popup = $('mentionPopup');
+  const items = popup.querySelectorAll('.mention-item');
+
+  if (event.key === 'Escape') {
+    hideMentionPopup();
+    return;
+  }
+  if (!popup.classList.contains('hidden') && items.length > 0) {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      setMentionActive((mentionActiveIndex + 1) % items.length);
+      return;
+    }
+    if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      setMentionActive((mentionActiveIndex - 1 + items.length) % items.length);
+      return;
+    }
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      items[mentionActiveIndex].click();
+      return;
+    }
+  }
+  if (event.key === 'Enter' && !event.shiftKey) {
+    event.preventDefault();
+    sendText();
+  }
+}
+
+function setMentionActive(index) {
+  const items = $('mentionPopup').querySelectorAll('.mention-item');
+  if (items.length === 0) { return; }
+  mentionActiveIndex = Math.max(0, Math.min(index, items.length - 1));
+  items.forEach((item, i) => item.classList.toggle('active', i === mentionActiveIndex));
+  items[mentionActiveIndex].scrollIntoView({ block: 'nearest' });
+}
+
+async function loadMentionCandidates() {
+  if (!currentGroupId) {
+    return users.filter(u => u.id !== userId);
+  }
+  if (!mentionMembersCache[currentGroupId]) {
+    const members = await api('/api/groups/' + currentGroupId + '/members');
+    const memberIds = new Set(members.map(m => Number(m.userId)));
+    mentionMembersCache[currentGroupId] = users.filter(u => u.id !== userId && memberIds.has(Number(u.id)));
+  }
+  return mentionMembersCache[currentGroupId];
+}
+
+async function updateMentionPopup() {
+  const input = $('textInput');
+  const caret = input.selectionStart;
+  const before = input.value.substring(0, caret);
+  const match = before.match(/(?:^|\s)@([^\s@]*)$/);
+  if (!match) {
+    hideMentionPopup();
+    return;
+  }
+  mentionQueryStart = caret - match[1].length - 1;
+  const keyword = match[1].toLowerCase();
+  const requestId = ++mentionRequestId;
+  const candidates = await loadMentionCandidates();
+  if (requestId !== mentionRequestId) { return; }
+  const filtered = candidates.filter(u => {
+    const name = (u.nickname || u.username || '').toLowerCase();
+    return name.includes(keyword) || String(u.username).toLowerCase().includes(keyword);
+  });
+  const popup = $('mentionPopup');
+  if (filtered.length === 0) {
+    popup.innerHTML = '<div class="mention-empty">无匹配成员</div>';
+  } else {
+    popup.innerHTML = filtered.map(u => {
+      const name = u.nickname || u.username;
+      return `<div class="mention-item" onclick="selectMention('${u.id}')">` +
+        `<span class="avatar">${escapeHtml(initial(name))}</span>` +
+        `<span>${escapeHtml(name)}</span></div>`;
+    }).join('');
+  }
+  popup.classList.remove('hidden');
+  mentionActiveIndex = 0;
+  setMentionActive(0);
+}
+
+function selectMention(selectUserId) {
+  const input = $('textInput');
+  const user = users.find(u => Number(u.id) === Number(selectUserId));
+  if (!user || mentionQueryStart < 0) { return; }
+  const caret = input.selectionStart;
+  const before = input.value.substring(0, mentionQueryStart);
+  const after = input.value.substring(caret);
+  const insert = '@' + (user.nickname || user.username) + ' ';
+  input.value = before + insert + after;
+  const position = before.length + insert.length;
+  input.setSelectionRange(position, position);
+  pendingMentionIds.add(Number(user.id));
+  hideMentionPopup();
+  autoResizeInput();
+  input.focus();
+}
+
+function toggleSection(section) {
+  const list = $(section + 'List');
+  const toggle = $(section + 'Toggle');
+  if (!list || !toggle) { return; }
+  const collapsed = !list.classList.contains('hidden');
+  list.classList.toggle('hidden', collapsed);
+  toggle.classList.toggle('collapsed', collapsed);
+  try {
+    localStorage.setItem('im.section.' + section, collapsed ? '1' : '0');
+  } catch (e) {
+    // 隐私模式下 localStorage 可能不可用
+  }
+}
+
+function applySectionState() {
+  ['user', 'group'].forEach(section => {
+    let collapsed = false;
+    try {
+      collapsed = localStorage.getItem('im.section.' + section) === '1';
+    } catch (e) {
+      collapsed = false;
+    }
+    const list = $(section + 'List');
+    const toggle = $(section + 'Toggle');
+    if (!list || !toggle) { return; }
+    list.classList.toggle('hidden', collapsed);
+    toggle.classList.toggle('collapsed', collapsed);
+  });
 }
 
 function sendText() {
@@ -381,6 +569,7 @@ function sendText() {
   });
   sendPacket('MSG_SEND', message);
   input.value = '';
+  autoResizeInput();
 }
 
 async function sendPickedFile() {
@@ -440,4 +629,60 @@ async function submitCreateGroup() {
   closeGroupModal();
   await refreshSidebar();
   openConversation(created.conversationId, name);
+}
+
+async function openGroupManageModal() {
+  if (!currentGroupId) { return; }
+  $('groupManageModal').classList.remove('hidden');
+  const group = groups.find(g => String(g.id) === String(currentGroupId));
+  $('groupManageTitle').textContent = group ? group.name + ' - 群管理' : '群管理';
+
+  const members = await api('/api/groups/' + currentGroupId + '/members');
+  const memberIds = new Set(members.map(m => Number(m.userId)));
+  $('groupMemberList').innerHTML = members.map(m => {
+    const name = displayName(m.userId);
+    const owner = group && Number(group.ownerId) === Number(m.userId);
+    return `<div class="member-row">` +
+      `<span class="avatar">${escapeHtml(initial(name))}</span>` +
+      `<span class="member-name">${escapeHtml(name)}</span>` +
+      (owner ? '<span class="member-role">群主</span>'
+        : `<button class="danger" onclick="removeGroupMember('${m.userId}')">移出</button>`) +
+      `</div>`;
+  }).join('');
+
+  const candidates = users.filter(u => u.id !== userId && !memberIds.has(Number(u.id)));
+  $('groupCandidateList').innerHTML = candidates.map(u =>
+    `<div class="candidate-row"><span class="avatar">${escapeHtml(initial(u.nickname || u.username))}</span>` +
+    `<span class="candidate-name">${escapeHtml(u.nickname || u.username)}</span>` +
+    `<button onclick="addGroupMember('${u.id}')">添加</button></div>`).join('')
+    || '<span class="hint">暂无可添加用户</span>';
+}
+
+function closeGroupManageModal() {
+  $('groupManageModal').classList.add('hidden');
+}
+
+async function addGroupMember(memberId) {
+  await api('/api/groups/' + currentGroupId + '/members?userId=' + memberId, { method: 'POST' });
+  await refreshSidebar();
+  await openGroupManageModal();
+}
+
+async function removeGroupMember(memberId) {
+  if (!confirm('确定将该用户移出群组？')) { return; }
+  await api('/api/groups/' + currentGroupId + '/members/' + memberId, { method: 'DELETE' });
+  await refreshSidebar();
+  await openGroupManageModal();
+}
+
+async function dissolveCurrentGroup() {
+  if (!confirm('确定解散该群组？此操作不可恢复。')) { return; }
+  await api('/api/groups/' + currentGroupId, { method: 'DELETE' });
+  closeGroupManageModal();
+  if (messagesMap[currentConversation]) { delete messagesMap[currentConversation]; }
+  currentConversation = null;
+  currentGroupId = null;
+  $('chatHeader').innerHTML = '<span class="header-placeholder">请选择一个会话</span>';
+  $('messageList').innerHTML = '';
+  await refreshSidebar();
 }

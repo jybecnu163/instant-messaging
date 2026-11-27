@@ -94,11 +94,11 @@ public class ConversationService {
             if (group != null && group.getFanoutMode() == FanoutModeResolver.READ_DIFFUSION) {
                 Long maxSeq = jdbcTemplate.queryForObject(
                         "SELECT MAX(seq) FROM im_message WHERE conversation_id = ?", Long.class, row.id);
-                Long cursor = jdbcTemplate.queryForObject(
+                List<Long> cursors = jdbcTemplate.queryForList(
                         "SELECT last_seq FROM im_group_cursor WHERE user_id = ? AND group_id = ?",
                         Long.class, userId, row.refId);
                 long latest = maxSeq == null ? 0L : maxSeq;
-                long read = cursor == null ? 0L : cursor;
+                long read = cursors.isEmpty() || cursors.get(0) == null ? 0L : cursors.get(0);
                 return Math.max(0, latest - read);
             }
         }

@@ -1,6 +1,7 @@
 package com.example.im.group;
 
 import com.example.im.common.ApiResult;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -9,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -42,6 +44,26 @@ public class GroupController {
     @GetMapping("/{groupId}/members")
     public ApiResult<List<GroupMember>> members(@PathVariable("groupId") long groupId) {
         return ApiResult.ok(groupService.members(groupId));
+    }
+
+    @DeleteMapping("/{groupId}/members/{userId}")
+    public ApiResult<Void> removeMember(@PathVariable("groupId") long groupId,
+                                        @PathVariable("userId") long userId) {
+        groupService.removeMember(groupId, userId);
+        groupService.notifyGroupMembers(groupId);
+        groupService.notifyUsers(List.of(userId));
+        return ApiResult.ok();
+    }
+
+    @DeleteMapping("/{groupId}")
+    public ApiResult<Void> dissolve(@PathVariable("groupId") long groupId) {
+        List<Long> userIds = new ArrayList<>();
+        for (GroupMember member : groupService.members(groupId)) {
+            userIds.add(member.getUserId());
+        }
+        groupService.dissolveGroup(groupId);
+        groupService.notifyUsers(userIds);
+        return ApiResult.ok();
     }
 
     @GetMapping("/mine")

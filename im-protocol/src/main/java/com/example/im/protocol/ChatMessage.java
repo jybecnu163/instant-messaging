@@ -21,7 +21,7 @@ public class ChatMessage {
     private String content;
     private Attachment attachment;
     private long createdAt;
-    private Map<String, String> extra = new LinkedHashMap<>();
+    private Map<String, Object> extra = new LinkedHashMap<>();
 
     public ChatMessage() {
     }
@@ -115,14 +115,14 @@ public class ChatMessage {
         this.createdAt = createdAt;
     }
 
-    public Map<String, String> getExtra() {
+    public Map<String, Object> getExtra() {
         if (extra == null) {
             extra = new LinkedHashMap<>();
         }
         return extra;
     }
 
-    public void setExtra(Map<String, String> extra) {
+    public void setExtra(Map<String, Object> extra) {
         this.extra = extra;
     }
 }

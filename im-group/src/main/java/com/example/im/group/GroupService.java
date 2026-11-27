@@ -15,7 +15,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class GroupService {
@@ -101,6 +104,50 @@ public class GroupService {
                 userId, groupId, lastSeq == null ? 0L : lastSeq, Timestamp.from(Instant.now()));
     }
 
+    @Transactional
+    public void removeMember(long groupId, long userId) {
+        Group group = getGroup(groupId);
+        if (group == null) {
+            throw new BizException(ErrorCode.NOT_FOUND, "群不存在");
+        }
+        if (group.getOwnerId() == userId) {
+            throw new BizException(ErrorCode.PARAM_ERROR, "群主不能移出群组");
+        }
+        jdbcTemplate.update(
+                "UPDATE im_group_member SET status = 0 WHERE group_id = ? AND user_id = ?",
+                groupId, userId);
+        jdbcTemplate.update("DELETE FROM im_group_cursor WHERE group_id = ? AND user_id = ?", groupId, userId);
+        jdbcTemplate.update("DELETE FROM im_user_inbox WHERE conversation_id = ? AND user_id = ?",
+                ConversationIds.group(groupId), userId);
+        refreshGroupMode(groupId);
+    }
+
+    @Transactional
+    public void dissolveGroup(long groupId) {
+        Group group = getGroup(groupId);
+        if (group == null) {
+            throw new BizException(ErrorCode.NOT_FOUND, "群不存在");
+        }
+        String conversationId = ConversationIds.group(groupId);
+        jdbcTemplate.update("DELETE FROM im_user_inbox WHERE conversation_id = ?", conversationId);
+        jdbcTemplate.update("DELETE FROM im_group_cursor WHERE group_id = ?", groupId);
+        jdbcTemplate.update("DELETE FROM im_group_member WHERE group_id = ?", groupId);
+        jdbcTemplate.update("DELETE FROM im_sequence WHERE conversation_id = ?", conversationId);
+        jdbcTemplate.update("DELETE FROM im_conversation WHERE id = ?", conversationId);
+        jdbcTemplate.update("DELETE FROM im_group WHERE id = ?", groupId);
+    }
+
+    public void notifyUsers(Collection<Long> userIds) {
+        GroupEventSink sink = eventSinkProvider.getIfAvailable();
+        if (sink == null) {
+            return;
+        }
+        Set<Long> distinct = new LinkedHashSet<>(userIds);
+        for (Long userId : distinct) {
+            sink.groupUpdated(userId);
+        }
+    }
+
     public void notifyGroupMembers(long groupId) {
         GroupEventSink sink = eventSinkProvider.getIfAvailable();
         if (sink == null) {
@@ -109,6 +156,21 @@ public class GroupService {
         for (GroupMember member : members(groupId)) {
             sink.groupUpdated(member.getUserId());
         }
+    }
+
+    private void refreshGroupMode(long groupId) {
+        Group group = getGroup(groupId);
+        if (group == null) {
+            return;
+        }
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM im_group_member WHERE group_id = ? AND status = 1", Integer.class, groupId);
+        int memberCount = count == null ? 0 : count;
+        int mode = useWriteDiffusion(group.getFanoutThreshold(), memberCount)
+                ? FanoutModeResolver.WRITE_DIFFUSION
+                : FanoutModeResolver.READ_DIFFUSION;
+        jdbcTemplate.update("UPDATE im_group SET member_count = ?, fanout_mode = ? WHERE id = ?",
+                memberCount, mode, groupId);
     }
 
     private boolean useWriteDiffusion(int threshold, int memberCount) {
