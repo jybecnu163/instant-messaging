@@ -16,6 +16,10 @@ let mentionQueryStart = -1;
 let mentionRequestId = 0;
 let mentionActiveIndex = 0;
 let mentionMembersCache = {};
+let collapsedDepartments = new Set();
+let departmentKeys = [];
+let selectedCreateGroupUserIds = new Set();
+let groupCandidateUsers = [];
 
 function $(id) { return document.getElementById(id); }
 
@@ -48,6 +52,7 @@ async function login() {
   $('loginPanel').classList.add('hidden');
   $('app').classList.remove('hidden');
   applySectionState();
+  loadDepartmentState();
   connectWs();
   await refreshSidebar();
 }
@@ -185,22 +190,89 @@ async function loadGroups() {
 }
 
 function renderUsers() {
-  $('userList').innerHTML = users.filter(u => u.id !== userId).map(u => {
-    const key = p2pKey(u.id);
-    const unread = unreadByKey[key] || 0;
-    const active = conversationByKey[key] === currentConversation ||
-      p2pConversationId(u.id) === currentConversation;
-    const name = u.nickname || u.username;
-    const badge = unread ? `<span class="badge">${unread}</span>` : '';
-    return `<div class="contact-item ${active ? 'active' : ''}" onclick="openP2p(${u.id})">` +
-      `<span class="avatar">${escapeHtml(initial(name))}</span>` +
-      `<span class="contact-info"><span class="contact-name">${escapeHtml(name)}</span>` +
-      `<span class="contact-meta">单聊</span></span>${badge}</div>`;
-  }).join('');
+  const search = $('userSearch');
+  const keyword = search && search.value ? search.value.trim().toLowerCase() : '';
+  const filtered = users.filter(u => {
+    if (u.id === userId) { return false; }
+    if (!keyword) { return true; }
+    const name = (u.nickname || u.username || '').toLowerCase();
+    const username = String(u.username || '').toLowerCase();
+    const department = String(u.department || '未分组').toLowerCase();
+    return name.includes(keyword) || username.includes(keyword) || department.includes(keyword);
+  });
+  if (filtered.length === 0) {
+    $('userList').innerHTML = '<div class="empty-hint">无匹配用户</div>';
+    return;
+  }
+  const byDepartment = new Map();
+  filtered.forEach(u => {
+    const department = u.department || '未分组';
+    if (!byDepartment.has(department)) { byDepartment.set(department, []); }
+    byDepartment.get(department).push(u);
+  });
+  departmentKeys = Array.from(byDepartment.keys());
+  const parts = [];
+  departmentKeys.forEach((department, index) => {
+    const members = byDepartment.get(department);
+    const collapsed = collapsedDepartments.has(department);
+    parts.push(`<div class="department-head" onclick="toggleDepartment(${index})">` +
+      `<span class="department-toggle ${collapsed ? 'collapsed' : ''}">▾</span>` +
+      `<span class="department-name">${escapeHtml(department)}</span>` +
+      `<span class="department-count">${members.length}</span></div>`);
+    members.forEach(u => {
+      const key = p2pKey(u.id);
+      const unread = unreadByKey[key] || 0;
+      const active = conversationByKey[key] === currentConversation ||
+        p2pConversationId(u.id) === currentConversation;
+      const name = u.nickname || u.username;
+      const badge = unread ? `<span class="badge">${unread}</span>` : '';
+      parts.push(`<div class="contact-item ${active ? 'active' : ''} ${collapsed ? 'hidden' : ''}" ` +
+        `onclick="openP2p(${u.id})">` +
+        `<span class="avatar">${escapeHtml(initial(name))}</span>` +
+        `<span class="contact-info"><span class="contact-name">${escapeHtml(name)}</span>` +
+        `<span class="contact-meta">${escapeHtml(u.phone || '未填写手机号')}</span></span>${badge}</div>`);
+    });
+  });
+  $('userList').innerHTML = parts.join('');
+}
+
+function toggleDepartment(index) {
+  const department = departmentKeys[index];
+  if (!department) { return; }
+  if (collapsedDepartments.has(department)) {
+    collapsedDepartments.delete(department);
+  } else {
+    collapsedDepartments.add(department);
+  }
+  try {
+    localStorage.setItem('im.departments', JSON.stringify(Array.from(collapsedDepartments)));
+  } catch (e) {
+    // 隐私模式下 localStorage 可能不可用
+  }
+  renderUsers();
+}
+
+function loadDepartmentState() {
+  collapsedDepartments = new Set();
+  try {
+    const raw = localStorage.getItem('im.departments');
+    if (raw) {
+      JSON.parse(raw).forEach(name => collapsedDepartments.add(name));
+    }
+  } catch (e) {
+    collapsedDepartments = new Set();
+  }
 }
 
 function renderGroups() {
-  $('groupList').innerHTML = groups.map(g => {
+  const search = $('groupSearch');
+  const keyword = search && search.value ? search.value.trim().toLowerCase() : '';
+  const filtered = groups.filter(g => !keyword || String(g.name || '').toLowerCase().includes(keyword));
+  if (filtered.length === 0) {
+    $('groupList').innerHTML = '<div class="empty-hint">无匹配群组</div>';
+    return;
+  }
+  $('groupList').innerHTML = filtered.map(g => {
     const key = groupKey(g.id);
     const unread = unreadByKey[key] || 0;
     const active = currentConversation === key;
@@ -256,6 +328,24 @@ function displayName(fromUserId) {
   if (fromUserId === userId) { return '我'; }
   const user = users.find(u => u.id === Number(fromUserId));
   return user ? (user.nickname || user.username) : String(fromUserId);
+}
+
+function displayNameWithDepartment(userIdValue) {
+  const user = users.find(u => Number(u.id) === Number(userIdValue));
+  const name = user ? (user.nickname || user.username) : String(userIdValue);
+  const department = user && user.department ? user.department : '未分组';
+  return name + '（' + department + '）';
+}
+
+function matchesUserKeyword(user, keyword) {
+  if (!keyword) { return true; }
+  const text = [
+    user.nickname || '',
+    user.username || '',
+    user.department || '未分组',
+    displayNameWithDepartment(user.id)
+  ].join(' ').toLowerCase();
+  return text.includes(keyword);
 }
 
 function messageKey(message) {
@@ -489,10 +579,7 @@ async function updateMentionPopup() {
   const requestId = ++mentionRequestId;
   const candidates = await loadMentionCandidates();
   if (requestId !== mentionRequestId) { return; }
-  const filtered = candidates.filter(u => {
-    const name = (u.nickname || u.username || '').toLowerCase();
-    return name.includes(keyword) || String(u.username).toLowerCase().includes(keyword);
-  });
+  const filtered = candidates.filter(u => matchesUserKeyword(u, keyword));
   const popup = $('mentionPopup');
   if (filtered.length === 0) {
     popup.innerHTML = '<div class="mention-empty">无匹配成员</div>';
@@ -501,7 +588,7 @@ async function updateMentionPopup() {
       const name = u.nickname || u.username;
       return `<div class="mention-item" onclick="selectMention('${u.id}')">` +
         `<span class="avatar">${escapeHtml(initial(name))}</span>` +
-        `<span>${escapeHtml(name)}</span></div>`;
+        `<span>${escapeHtml(displayNameWithDepartment(u.id))}</span></div>`;
     }).join('');
   }
   popup.classList.remove('hidden');
@@ -532,6 +619,8 @@ function toggleSection(section) {
   if (!list || !toggle) { return; }
   const collapsed = !list.classList.contains('hidden');
   list.classList.toggle('hidden', collapsed);
+  const search = $(section + 'Search');
+  if (search) { search.classList.toggle('hidden', collapsed); }
   toggle.classList.toggle('collapsed', collapsed);
   try {
     localStorage.setItem('im.section.' + section, collapsed ? '1' : '0');
@@ -552,6 +641,8 @@ function applySectionState() {
     const toggle = $(section + 'Toggle');
     if (!list || !toggle) { return; }
     list.classList.toggle('hidden', collapsed);
+    const search = $(section + 'Search');
+    if (search) { search.classList.toggle('hidden', collapsed); }
     toggle.classList.toggle('collapsed', collapsed);
   });
 }
@@ -602,10 +693,31 @@ async function sendPickedFile() {
 }
 
 function openGroupModal() {
-  const options = users.filter(u => u.id !== userId).map(u =>
-    `<label><input type="checkbox" value="${u.id}">${escapeHtml(u.nickname || u.username)}</label>`).join('');
-  $('groupUserOptions').innerHTML = options || '<span class="hint">暂无其他用户</span>';
+  selectedCreateGroupUserIds = new Set();
+  const search = $('groupUserSearch');
+  if (search) { search.value = ''; }
+  renderGroupUserOptions();
   $('groupModal').classList.remove('hidden');
+}
+
+function renderGroupUserOptions() {
+  const search = $('groupUserSearch');
+  const keyword = search && search.value ? search.value.trim().toLowerCase() : '';
+  const filtered = users.filter(u =>
+    Number(u.id) !== Number(userId) && matchesUserKeyword(u, keyword));
+  $('groupUserOptions').innerHTML = filtered.map(u =>
+    `<label><input type="checkbox" value="${u.id}" ${selectedCreateGroupUserIds.has(Number(u.id)) ? 'checked' : ''} ` +
+    `onchange="toggleCreateGroupUser('${u.id}', this.checked)">${escapeHtml(displayNameWithDepartment(u.id))}</label>`
+  ).join('') || '<span class="hint">无匹配用户</span>';
+}
+
+function toggleCreateGroupUser(memberId, checked) {
+  const id = Number(memberId);
+  if (checked) {
+    selectedCreateGroupUserIds.add(id);
+  } else {
+    selectedCreateGroupUserIds.delete(id);
+  }
 }
 
 function closeGroupModal() {
@@ -615,8 +727,7 @@ function closeGroupModal() {
 async function submitCreateGroup() {
   const name = $('groupName').value.trim();
   if (!name) { alert('请输入群名称'); return; }
-  const selected = Array.from(document.querySelectorAll('#groupUserOptions input:checked'))
-    .map(input => Number(input.value));
+  const selected = Array.from(selectedCreateGroupUserIds);
   const created = await api('/api/groups', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -626,6 +737,7 @@ async function submitCreateGroup() {
     await api('/api/groups/' + created.groupId + '/members?userId=' + memberId, { method: 'POST' });
   }
   $('groupName').value = '';
+  selectedCreateGroupUserIds.clear();
   closeGroupModal();
   await refreshSidebar();
   openConversation(created.conversationId, name);
@@ -640,22 +752,32 @@ async function openGroupManageModal() {
   const members = await api('/api/groups/' + currentGroupId + '/members');
   const memberIds = new Set(members.map(m => Number(m.userId)));
   $('groupMemberList').innerHTML = members.map(m => {
-    const name = displayName(m.userId);
+    const label = displayNameWithDepartment(m.userId);
     const owner = group && Number(group.ownerId) === Number(m.userId);
     return `<div class="member-row">` +
-      `<span class="avatar">${escapeHtml(initial(name))}</span>` +
-      `<span class="member-name">${escapeHtml(name)}</span>` +
+      `<span class="avatar">${escapeHtml(initial(label))}</span>` +
+      `<span class="member-name">${escapeHtml(label)}</span>` +
       (owner ? '<span class="member-role">群主</span>'
         : `<button class="danger" onclick="removeGroupMember('${m.userId}')">移出</button>`) +
       `</div>`;
   }).join('');
 
-  const candidates = users.filter(u => u.id !== userId && !memberIds.has(Number(u.id)));
-  $('groupCandidateList').innerHTML = candidates.map(u =>
+  groupCandidateUsers = users.filter(u =>
+    Number(u.id) !== Number(userId) && !memberIds.has(Number(u.id)));
+  const candidateSearch = $('groupCandidateSearch');
+  if (candidateSearch) { candidateSearch.value = ''; }
+  renderGroupCandidates();
+}
+
+function renderGroupCandidates() {
+  const search = $('groupCandidateSearch');
+  const keyword = search && search.value ? search.value.trim().toLowerCase() : '';
+  const filtered = groupCandidateUsers.filter(u => matchesUserKeyword(u, keyword));
+  $('groupCandidateList').innerHTML = filtered.map(u =>
     `<div class="candidate-row"><span class="avatar">${escapeHtml(initial(u.nickname || u.username))}</span>` +
-    `<span class="candidate-name">${escapeHtml(u.nickname || u.username)}</span>` +
+    `<span class="candidate-name">${escapeHtml(displayNameWithDepartment(u.id))}</span>` +
     `<button onclick="addGroupMember('${u.id}')">添加</button></div>`).join('')
-    || '<span class="hint">暂无可添加用户</span>';
+    || `<span class="hint">${keyword ? '无匹配用户' : '暂无可添加用户'}</span>`;
 }
 
 function closeGroupManageModal() {

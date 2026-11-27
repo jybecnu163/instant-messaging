@@ -5,6 +5,8 @@ CREATE TABLE IF NOT EXISTS im_user (
     avatar VARCHAR(255),
     status TINYINT DEFAULT 1,
     created_at TIMESTAMP NOT NULL,
+    department VARCHAR(64) DEFAULT '未分组',
+    phone VARCHAR(32),
     CONSTRAINT uk_im_user_username UNIQUE (username)
 );
 

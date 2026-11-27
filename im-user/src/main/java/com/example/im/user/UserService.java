@@ -13,7 +13,9 @@ public class UserService {
             rs.getLong("id"),
             rs.getString("username"),
             rs.getString("nickname"),
-            rs.getString("avatar"));
+            rs.getString("avatar"),
+            rs.getString("department"),
+            rs.getString("phone"));
 
     private final JdbcTemplate jdbcTemplate;
 
@@ -22,12 +24,17 @@ public class UserService {
     }
 
     public List<User> list() {
-        return jdbcTemplate.query("SELECT id, username, nickname, avatar FROM im_user ORDER BY id", USER_MAPPER);
+        return jdbcTemplate.query(
+                "SELECT id, username, nickname, avatar, " +
+                        "COALESCE(department, '未分组') AS department, COALESCE(phone, '') AS phone " +
+                        "FROM im_user ORDER BY id", USER_MAPPER);
     }
 
     public User findById(long id) {
         List<User> users = jdbcTemplate.query(
-                "SELECT id, username, nickname, avatar FROM im_user WHERE id = ?", USER_MAPPER, id);
+                "SELECT id, username, nickname, avatar, " +
+                        "COALESCE(department, '未分组') AS department, COALESCE(phone, '') AS phone " +
+                        "FROM im_user WHERE id = ?", USER_MAPPER, id);
         return users.isEmpty() ? null : users.get(0);
     }
 

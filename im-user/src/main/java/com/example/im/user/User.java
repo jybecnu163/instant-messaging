@@ -6,15 +6,19 @@ public class User {
     private String username;
     private String nickname;
     private String avatar;
+    private String department;
+    private String phone;
 
     public User() {
     }
 
-    public User(long id, String username, String nickname, String avatar) {
+    public User(long id, String username, String nickname, String avatar, String department, String phone) {
         this.id = id;
         this.username = username;
         this.nickname = nickname;
         this.avatar = avatar;
+        this.department = department;
+        this.phone = phone;
     }
 
     public long getId() {
@@ -47,5 +51,21 @@ public class User {
 
     public void setAvatar(String avatar) {
         this.avatar = avatar;
+    }
+
+    public String getDepartment() {
+        return department;
+    }
+
+    public void setDepartment(String department) {
+        this.department = department;
+    }
+
+    public String getPhone() {
+        return phone;
+    }
+
+    public void setPhone(String phone) {
+        this.phone = phone;
     }
 }
