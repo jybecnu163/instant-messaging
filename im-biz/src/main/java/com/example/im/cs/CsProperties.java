@@ -13,11 +13,13 @@ public class CsProperties {
     private boolean enabled = true;
     private String sharedSecret = "change-me";
     private int ticketTtlSeconds = 300;
+    // 客服组长用户 ID
     private long serviceOwnerId = 1L;
     private String preSaleDepartment = "售前组";
     private String afterSaleDepartment = "售后组";
     private long preSaleBotUserId = 21L;
     private long afterSaleBotUserId = 22L;
+    private String handoffKeywords = "有真人,转人工,人工客服,真人客服,人工服务,转客服";
 
     public boolean isEnabled() {
         return enabled;
@@ -81,5 +83,13 @@ public class CsProperties {
 
     public void setAfterSaleBotUserId(long afterSaleBotUserId) {
         this.afterSaleBotUserId = afterSaleBotUserId;
+    }
+
+    public String getHandoffKeywords() {
+        return handoffKeywords;
+    }
+
+    public void setHandoffKeywords(String handoffKeywords) {
+        this.handoffKeywords = handoffKeywords;
     }
 }

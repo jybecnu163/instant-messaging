@@ -89,5 +89,10 @@ class MallApiControllerTest {
                 new com.example.mall.model.Product("P1001", "无线降噪耳机",
                         java.math.BigDecimal.TEN, "数码", "desc", "🎧"));
         assertEquals(2, ticket.split("\\.").length);
+        String payload = ticket.split("\\.")[0];
+        String claims = new String(java.util.Base64.getUrlDecoder().decode(payload),
+                java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(claims.contains("cardJson"), "ticket 应包含 cardJson: " + claims);
+        assertTrue(claims.contains("PRODUCT"), "cardJson 应包含卡片类型");
     }
 }

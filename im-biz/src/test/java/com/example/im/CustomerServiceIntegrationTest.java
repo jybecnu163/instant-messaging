@@ -2,6 +2,9 @@ package com.example.im;
 
 import com.example.im.cs.TicketClaims;
 import com.example.im.cs.TicketService;
+import com.example.im.message.MessageService;
+import com.example.im.protocol.ChatMessage;
+import com.example.im.protocol.MsgType;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,6 +34,9 @@ class CustomerServiceIntegrationTest {
     @Autowired
     private ObjectMapper objectMapper;
 
+    @Autowired
+    private MessageService messageService;
+
     private TicketClaims claims(String nonce) {
         TicketClaims claims = new TicketClaims();
         claims.setTenantId("mall");
@@ -42,6 +48,7 @@ class CustomerServiceIntegrationTest {
         claims.setBizType("ORDER");
         claims.setBizKey("order-integration-1");
         claims.setDisplayName("订单");
+        claims.setCardJson("{\"cardType\":\"ORDER\",\"title\":\"订单信息\",\"fields\":[{\"label\":\"订单号\",\"value\":\"SO1\"}]}");
         claims.setNonce(nonce);
         return claims;
     }
@@ -54,6 +61,8 @@ class CustomerServiceIntegrationTest {
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.role").value("CUSTOMER"))
                 .andExpect(jsonPath("$.data.embedMode").value(true))
+                .andExpect(jsonPath("$.data.agentMode").value("BOT"))
+                .andExpect(jsonPath("$.data.assignedAgentId").doesNotExist())
                 .andExpect(jsonPath("$.data.botMode").value("AUTO_WHEN_NO_AGENT"))
                 .andExpect(jsonPath("$.data.token").isNotEmpty())
                 .andExpect(jsonPath("$.data.conversationId").isNotEmpty())
@@ -97,5 +106,31 @@ class CustomerServiceIntegrationTest {
         String groupId2 = objectMapper.readTree(body2).path("data").path("groupId").asText();
         assertFalse(groupId1.isBlank());
         assertEquals(groupId1, groupId2);
+    }
+
+    @Test
+    void newGroupSendsBusinessCardOnlyOnce() throws Exception {
+        TicketClaims claims = claims("card-once");
+        String body1 = mockMvc.perform(get("/api/cs/embed/bootstrap")
+                        .param("ticket", ticketService.generate(claims)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String conversationId = objectMapper.readTree(body1).path("data").path("conversationId").asText();
+        long cardCount1 = countCards(conversationId);
+        org.junit.jupiter.api.Assertions.assertEquals(1, cardCount1, "新建群应发送一张业务卡片");
+
+        TicketClaims reuseClaims = claims("card-once-reuse");
+        String reuseTicket = ticketService.generate(reuseClaims);
+        mockMvc.perform(get("/api/cs/embed/bootstrap").param("ticket", reuseTicket))
+                .andExpect(status().isOk());
+        long cardCount2 = countCards(conversationId);
+        org.junit.jupiter.api.Assertions.assertEquals(1, cardCount2, "复用群不应重复发送卡片");
+    }
+
+    private long countCards(String conversationId) {
+        return messageService.pull(2L, conversationId, 0, 1000).getMessages().stream()
+                .filter(m -> m.getMsgType() == MsgType.CUSTOM)
+                .filter(m -> m.getExtra() != null && m.getExtra().containsKey("card"))
+                .count();
     }
 }

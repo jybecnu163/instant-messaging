@@ -29,6 +29,8 @@ import java.util.Set;
 @Service
 public class GroupService {
 
+    private static final int HISTORY_BACKFILL_LIMIT = 200;
+
     private static final RowMapper<Group> GROUP_MAPPER = (rs, rowNum) -> new Group(
             rs.getLong("id"),
             rs.getString("name"),
@@ -184,6 +186,37 @@ public class GroupService {
         } catch (DuplicateKeyException ignored) {
             // 游标已存在时忽略
         }
+        backfillServiceHistory(groupId, userId, group);
+    }
+
+    /**
+     * 新进客服回填客服群最近 200 条历史消息到收件箱，使其在写扩散模式下也能拉取到进群前的消息。
+     * 逐条插入并忽略重复键，保证重复加入/恢复成员时幂等。
+     */
+    private void backfillServiceHistory(long groupId, long userId, Group group) {
+        if (group == null || !"SERVICE".equalsIgnoreCase(group.getGroupType())) {
+            return;
+        }
+        String conversationId = ConversationIds.group(groupId);
+        List<HistoryMessage> history = jdbcTemplate.query(
+                "SELECT id, seq FROM im_message WHERE conversation_id = ? ORDER BY seq DESC LIMIT ?",
+                (rs, rowNum) -> new HistoryMessage(rs.getLong("id"), rs.getLong("seq")),
+                conversationId, HISTORY_BACKFILL_LIMIT);
+        Timestamp now = Timestamp.from(Instant.now());
+        for (HistoryMessage message : history) {
+            try {
+                jdbcTemplate.update(
+                        "INSERT INTO im_user_inbox " +
+                                "(id, user_id, conversation_id, msg_id, seq, delivered, is_read, created_at) " +
+                                "VALUES (?, ?, ?, ?, ?, 1, 0, ?)",
+                        idGenerator.nextId(), userId, conversationId, message.id(), message.seq(), now);
+            } catch (DuplicateKeyException ignored) {
+                // 幂等：消息已在收件箱中时忽略
+            }
+        }
+    }
+
+    private record HistoryMessage(long id, long seq) {
     }
 
     /**

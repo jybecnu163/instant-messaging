@@ -128,7 +128,9 @@ function renderMessages() {
         const sender = displayName(m.fromUserId);
         const time = m.createdAt ? new Date(m.createdAt).toLocaleTimeString() : '';
         let body = '';
-        if (m.msgType === 'IMAGE' && m.attachment) {
+        if (m.msgType === 'CUSTOM' && m.extra && m.extra.card) {
+            body = renderBusinessCard(m.extra.card);
+        } else if (m.msgType === 'IMAGE' && m.attachment) {
             body = `<img src="${escapeHtml(m.attachment.url)}" alt="图片">`;
         } else if (m.msgType === 'VOICE' && m.attachment) {
             body = `<audio controls src="${escapeHtml(m.attachment.url)}"></audio><div>${escapeHtml(m.attachment.fileName || '语音')}</div>`;
@@ -144,4 +146,28 @@ function renderMessages() {
     });
     container.innerHTML = parts.join('');
     container.scrollTop = container.scrollHeight;
+}
+
+/**
+ * 渲染业务卡片消息：extra.card 由商城 ticket 携带，含 cardType/title/fields。
+ */
+function renderBusinessCard(card) {
+    if (!card || typeof card !== 'object') {
+        return '';
+    }
+    const typeLabel = card.cardType === 'ORDER' ? '订单'
+        : card.cardType === 'PRODUCT' ? '商品' : '信息';
+    const title = card.title || typeLabel + '信息';
+    const fields = Array.isArray(card.fields) ? card.fields : [];
+    const rows = fields.map(field => {
+        const label = field && field.label != null ? String(field.label) : '';
+        const value = field && field.value != null ? String(field.value) : '';
+        return `<div class="biz-card-row"><span class="biz-card-label">${escapeHtml(label)}</span>` +
+            `<span class="biz-card-value">${escapeHtml(value)}</span></div>`;
+    }).join('');
+    return `<div class="biz-card">` +
+        `<div class="biz-card-head"><span class="biz-card-tag">${escapeHtml(typeLabel)}</span>` +
+        `<span class="biz-card-title">${escapeHtml(title)}</span></div>` +
+        (rows ? `<div class="biz-card-body">${rows}</div>` : '') +
+        `</div>`;
 }

@@ -30,6 +30,10 @@ public class AgentSelector {
         if (department == null || department.isBlank()) {
             throw new BizException(ErrorCode.PARAM_ERROR, "客服部门未配置");
         }
+        /**
+         * 有在线客服 → 轮询选一个，isBot=false
+         * 无在线客服 → 返回机器人，isBot=true
+         */
         List<Long> online = presenceService.onlineAgentIds(department);
         if (!online.isEmpty()) {
             int index = (int) (cursor.getAndIncrement() % online.size());

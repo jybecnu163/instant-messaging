@@ -438,6 +438,46 @@ body.embed-mode .create-group { display: none; }
 .msg audio { max-width: 320px; }
 .msg a { color: var(--primary-dark); }
 
+/* 商品/订单业务卡片 */
+.biz-card {
+  width: 280px;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid #dce4ff;
+  background: #fff;
+  white-space: normal;
+}
+.biz-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  background: linear-gradient(135deg, #edf2ff, #f7f9ff);
+  border-bottom: 1px solid #e4eaff;
+}
+.biz-card-tag {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--primary);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+.biz-card-title { font-size: 14px; font-weight: 700; color: var(--primary-dark); }
+.biz-card-body { padding: 8px 12px 10px; }
+.biz-card-row {
+  display: flex;
+  gap: 10px;
+  padding: 5px 0;
+  font-size: 13px;
+  line-height: 1.5;
+  border-bottom: 1px dashed #eef1f8;
+}
+.biz-card-row:last-child { border-bottom: 0; }
+.biz-card-label { flex: 0 0 68px; color: var(--muted); }
+.biz-card-value { flex: 1; color: var(--ink); font-weight: 600; word-break: break-word; }
+
 .empty-state {
   height: 100%;
   display: flex;

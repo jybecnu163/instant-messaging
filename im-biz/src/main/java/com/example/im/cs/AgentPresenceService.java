@@ -28,6 +28,7 @@ public class AgentPresenceService {
         if (department == null || department.isBlank()) {
             return List.of();
         }
+        //在线判断是「部门匹配 + WebSocket 有活跃设备」：
         return userService.list().stream()
                 .filter(user -> department.equals(user.getDepartment()))
                 .filter(user -> sessionManager.onlineDevices(user.getId()) > 0)
@@ -40,5 +41,12 @@ public class AgentPresenceService {
      */
     public boolean hasOnlineAgent(String department) {
         return !onlineAgentIds(department).isEmpty();
+    }
+
+    /**
+     * 判断指定用户是否有在线设备。
+     */
+    public boolean isOnline(long userId) {
+        return sessionManager.onlineDevices(userId) > 0;
     }
 }

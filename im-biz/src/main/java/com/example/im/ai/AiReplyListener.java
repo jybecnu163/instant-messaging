@@ -4,6 +4,10 @@ import com.example.im.common.BizException;
 import com.example.im.cs.AgentPresenceService;
 import com.example.im.cs.AgentSelector;
 import com.example.im.cs.CsProperties;
+import com.example.im.cs.HandoffResult;
+import com.example.im.cs.HumanHandoffService;
+import com.example.im.group.GroupMember;
+import com.example.im.user.User;
 import com.example.im.group.Group;
 import com.example.im.group.GroupService;
 import com.example.im.message.AiReplyEvent;
@@ -20,6 +24,7 @@ import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -38,6 +43,7 @@ public class AiReplyListener {
     private final GroupService groupService;
     private final AgentSelector agentSelector;
     private final AgentPresenceService agentPresenceService;
+    private final HumanHandoffService handoffService;
     private final CsProperties csProperties;
     private final AiPersonaProperties personaProperties;
     private final boolean enabled;
@@ -50,6 +56,7 @@ public class AiReplyListener {
                            GroupService groupService,
                            AgentSelector agentSelector,
                            AgentPresenceService agentPresenceService,
+                           HumanHandoffService handoffService,
                            CsProperties csProperties,
                            AiPersonaProperties personaProperties,
                            @Value("${im.ai.enabled:true}") boolean enabled,
@@ -61,6 +68,7 @@ public class AiReplyListener {
         this.groupService = groupService;
         this.agentSelector = agentSelector;
         this.agentPresenceService = agentPresenceService;
+        this.handoffService = handoffService;
         this.csProperties = csProperties;
         this.personaProperties = personaProperties;
         this.enabled = enabled;
@@ -87,6 +95,9 @@ public class AiReplyListener {
         if (event == null || isAi(event.getSenderId())) {
             return;
         }
+        if (handleHandoffIntent(event)) {
+            return;
+        }
         Set<Long> targets = resolveTargets(event);
         for (Long aiId : targets) {
             try {
@@ -101,6 +112,40 @@ public class AiReplyListener {
                 log.warn("AI 自动回复失败，aiId={}", aiId, e);
             }
         }
+    }
+
+    /**
+     * 客户在客服群中表达转人工意图时优先处理：由机器人发送转接/抱歉话术。
+     */
+    private boolean handleHandoffIntent(AiReplyEvent event) {
+        if (event.getConversationType() != 2 || event.getGroupId() == null) {
+            return false;
+        }
+        Group group = groupService.getGroup(event.getGroupId());
+        if (group == null || !"SERVICE".equalsIgnoreCase(group.getGroupType())
+                || group.getCustomerUserId() == null
+                || group.getCustomerUserId().longValue() != event.getSenderId()) {
+            return false;
+        }
+        if (!handoffService.matchesHandoffIntent(event.getContent())) {
+            return false;
+        }
+        Long botUserId = group.getBotUserId();
+        if (botUserId == null || botUserId <= 0) {
+            return false;
+        }
+        String department;
+        try {
+            department = agentSelector.departmentFor(group.getBizType());
+        } catch (BizException e) {
+            return false;
+        }
+        HandoffResult result = handoffService.handoff(event.getGroupId(), department, event.getSenderId());
+        String message = result.isAgentJoined()
+                ? HumanHandoffService.HANDED_OFF_MESSAGE_PREFIX + result.getAgentName()
+                : HumanHandoffService.NO_AGENT_MESSAGE;
+        sendReply(botUserId, event, message);
+        return true;
     }
 
     private Set<Long> resolveTargets(AiReplyEvent event) {
@@ -208,10 +253,54 @@ public class AiReplyListener {
         } catch (BizException e) {
             return;
         }
-        if (agentPresenceService.hasOnlineAgent(department)) {
+        if (!shouldBotReply(group, groupId, department, botUserId, event)) {
             return;
         }
         addIfMember(targets, groupId, botUserId);
+    }
+
+    /**
+     * 客服群 AI 触发条件：被@ / 群内无人工客服 / 群内人工客服均不在线。
+     */
+    private boolean shouldBotReply(Group group, long groupId, String department,
+                                   long botUserId, AiReplyEvent event) {
+        // 被机器人昵称或通用 AI 称呼点名时始终回复
+        Map<String, Object> extra = event.getExtra();
+        if (extra != null) {
+            Object mentions = extra.get("mentions");
+            if (mentions instanceof List<?> list) {
+                for (Object id : list) {
+                    if (id != null && String.valueOf(id).equals(String.valueOf(botUserId))) {
+                        return true;
+                    }
+                }
+            }
+        }
+        String content = event.getContent() == null
+                ? "" : event.getContent().toLowerCase(Locale.ROOT);
+        String botName = userService.nickname(botUserId).toLowerCase(Locale.ROOT);
+        if (content.contains("@" + botName) || content.contains("@机器人") || content.contains("@ai")) {
+            return true;
+        }
+
+        // 统计群内人工客服（排除客户、机器人、群主，且属于目标部门）及在线状态
+        boolean hasOnlineAgent = false;
+        for (GroupMember member : groupService.members(groupId)) {
+            long userId = member.getUserId();
+            if (userId == group.getOwnerId() || userId == group.getCustomerUserId()
+                    || userId == botUserId || isAi(userId)) {
+                continue;
+            }
+            User user = userService.findById(userId);
+            if (user == null || !department.equals(user.getDepartment())) {
+                continue;
+            }
+            if (agentPresenceService.isOnline(userId)) {
+                hasOnlineAgent = true;
+                break;
+            }
+        }
+        return !hasOnlineAgent;
     }
 
     private boolean isAi(long userId) {

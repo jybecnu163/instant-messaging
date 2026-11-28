@@ -59,7 +59,8 @@ class ServiceBotFallbackTest {
     @Test
     void doesNotReplyWhenAgentOnline() {
         long groupId = createServiceGroup("agent-online", 21L);
-        when(agentPresenceService.hasOnlineAgent(anyString())).thenReturn(true);
+        groupService.ensureServiceMember(groupId, 31L, 0);
+        when(agentPresenceService.isOnline(31L)).thenReturn(true);
 
         SendMessageResp response = sendCustomerMessage(groupId, "bot-fallback-msg-2");
         aiReplyListener.process(event(groupId, response));

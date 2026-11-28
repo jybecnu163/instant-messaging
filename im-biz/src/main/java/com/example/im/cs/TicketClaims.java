@@ -14,6 +14,7 @@ public class TicketClaims {
     private String bizType;
     private String bizKey;
     private String displayName;
+    private String cardJson;
     private long exp;
     private String nonce;
 
@@ -87,6 +88,14 @@ public class TicketClaims {
 
     public void setDisplayName(String displayName) {
         this.displayName = displayName;
+    }
+
+    public String getCardJson() {
+        return cardJson;
+    }
+
+    public void setCardJson(String cardJson) {
+        this.cardJson = cardJson;
     }
 
     public long getExp() {

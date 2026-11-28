@@ -22,6 +22,8 @@ INSERT IGNORE INTO im_user VALUES (21, 'llama', 'llama', '', 1, CURRENT_TIMESTAM
 INSERT IGNORE INTO im_user VALUES (22, 'qwen', 'qwen', '', 1, CURRENT_TIMESTAMP, 'AI 助手', '13800000022');
 INSERT IGNORE INTO im_user VALUES (29, 'pre_sale_bot', '售前机器人', '', 1, CURRENT_TIMESTAMP, '售前组', '13800000029');
 INSERT IGNORE INTO im_user VALUES (30, 'after_sale_bot', '售后机器人', '', 1, CURRENT_TIMESTAMP, '售后组', '13800000030');
+INSERT IGNORE INTO im_user VALUES (31, 'pre_sale_agent', '售前客服', '', 1, CURRENT_TIMESTAMP, '售前组', '13800000031');
+INSERT IGNORE INTO im_user VALUES (32, 'after_sale_agent', '售后客服', '', 1, CURRENT_TIMESTAMP, '售后组', '13800000032');
 INSERT IGNORE INTO im_user VALUES (23, 'tom', 'Tom', '', 1, CURRENT_TIMESTAMP, '售前组', '13800000023');
 INSERT IGNORE INTO im_user VALUES (24, 'peter', 'Peter', '', 1, CURRENT_TIMESTAMP, '售前组', '13800000024');
 INSERT IGNORE INTO im_user VALUES (25, 'quene', 'Quene', '', 1, CURRENT_TIMESTAMP, '售前组', '13800000025');

@@ -32,18 +32,45 @@ public class MallTicketService {
      * 为商品咨询签发售前 ticket。
      */
     public String productTicket(MallUser user, Product product) {
-        return sign(user, "PRODUCT", product.getId(), product.getName(), "咨询商品：" + product.getName());
+        Map<String, Object> card = new LinkedHashMap<>();
+        card.put("cardType", "PRODUCT");
+        card.put("title", "商品信息");
+        card.put("fields", java.util.List.of(
+                field("商品名称", product.getName()),
+                field("商品编号", product.getId()),
+                field("分类", product.getCategory()),
+                field("价格", "¥" + product.getPrice().toPlainString()),
+                field("描述", product.getDescription())));
+        return sign(user, "PRODUCT", product.getId(), product.getName(),
+                "咨询商品：" + product.getName(), com.example.im.common.JsonUtils.toJson(card));
     }
 
     /**
      * 为订单咨询签发售后 ticket。
      */
     public String orderTicket(MallUser user, Order order) {
-        return sign(user, "ORDER", order.getId(), order.getOrderNo(), "咨询订单：" + order.getOrderNo());
+        Map<String, Object> card = new LinkedHashMap<>();
+        card.put("cardType", "ORDER");
+        card.put("title", "订单信息");
+        card.put("fields", java.util.List.of(
+                field("订单号", order.getOrderNo()),
+                field("商品", order.getProductName()),
+                field("金额", "¥" + order.getAmount().toPlainString()),
+                field("状态", order.getStatus()),
+                field("下单时间", order.getCreatedAt())));
+        return sign(user, "ORDER", order.getId(), order.getOrderNo(),
+                "咨询订单：" + order.getOrderNo(), com.example.im.common.JsonUtils.toJson(card));
+    }
+
+    private Map<String, String> field(String label, String value) {
+        Map<String, String> item = new LinkedHashMap<>();
+        item.put("label", label);
+        item.put("value", value);
+        return item;
     }
 
     private String sign(MallUser user, String bizType, String bizKey,
-                        String displayName, String groupHint) {
+                        String displayName, String groupHint, String cardJson) {
         Map<String, Object> claims = new LinkedHashMap<>();
         claims.put("tenantId", properties.getTenantId());
         claims.put("externalUserId", user.getUsername());
@@ -54,6 +81,7 @@ public class MallTicketService {
         claims.put("bizType", bizType);
         claims.put("bizKey", bizKey);
         claims.put("displayName", displayName + "（" + groupHint + "）");
+        claims.put("cardJson", cardJson);
         claims.put("exp", System.currentTimeMillis() + properties.getTicketTtlSeconds() * 1000L);
         claims.put("nonce", UUID.randomUUID().toString().replace("-", ""));
 
