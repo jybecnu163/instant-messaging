@@ -36,17 +36,23 @@ public class OllamaClient implements AiClient {
      */
     @Override
     public String chat(String role, String prompt) {
+        return chat(role, "你是即时通讯中的 AI 助手 " + role + "。请用中文简洁、友好地回答问题。", prompt);
+    }
+
+    @Override
+    public String chat(String role, String systemPrompt, String prompt) {
         String model = "qwen".equalsIgnoreCase(role) ? qwenModel : llamaModel;
         String safePrompt = prompt == null ? "" : prompt;
         if (safePrompt.length() > 4000) {
             safePrompt = safePrompt.substring(0, 4000);
         }
+        String safeSystem = systemPrompt == null || systemPrompt.isBlank()
+                ? "你是即时通讯中的 AI 助手。请用中文简洁、友好地回答问题。" : systemPrompt;
         Map<String, Object> request = Map.of(
                 "model", model,
                 "stream", false,
                 "messages", List.of(
-                        Map.of("role", "system",
-                                "content", "你是即时通讯中的 AI 助手 " + role + "。请用中文简洁、友好地回答问题。"),
+                        Map.of("role", "system", "content", safeSystem),
                         Map.of("role", "user", "content", safePrompt)));
 
         try {

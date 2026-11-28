@@ -90,8 +90,10 @@ public class CustomerServiceController {
         data.put("ownerRole", "OWNER");
 
         data.put("agentMode", selection.isBot() ? "BOT" : "HUMAN");
-        data.put("botName", "Qwen 智能助手");
+        String botName = userService.nickname(botUserId) + "（智能助手）";
+        data.put("botName", botName);
         data.put("botUserId", String.valueOf(botUserId));
+        data.put("botModel", "llama3.1:8b");
 
         Map<String, String> roleLabels = new LinkedHashMap<>();
         roleLabels.put("OWNER", "群主/管理员");
@@ -102,7 +104,8 @@ public class CustomerServiceController {
 
         String notice;
         if (selection.isBot()) {
-            notice = "当前" + selection.getDepartment() + "暂无专属客服在线，已为您接入 Qwen 智能助手。"
+            notice = "当前" + selection.getDepartment() + "暂无专属客服在线，已为您接入" + botName
+                    + "（由 llama3.1:8b 驱动）。"
                     + "群内管理员仅负责群组管理，不参与咨询接待，请直接描述您的问题。";
         } else {
             notice = "已为您接入" + selection.getDepartment() + "在线客服，"

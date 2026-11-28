@@ -39,6 +39,7 @@ public class AiReplyListener {
     private final AgentSelector agentSelector;
     private final AgentPresenceService agentPresenceService;
     private final CsProperties csProperties;
+    private final AiPersonaProperties personaProperties;
     private final boolean enabled;
     private final long llamaUserId;
     private final long qwenUserId;
@@ -50,6 +51,7 @@ public class AiReplyListener {
                            AgentSelector agentSelector,
                            AgentPresenceService agentPresenceService,
                            CsProperties csProperties,
+                           AiPersonaProperties personaProperties,
                            @Value("${im.ai.enabled:true}") boolean enabled,
                            @Value("${im.ai.llama-user-id:21}") long llamaUserId,
                            @Value("${im.ai.qwen-user-id:22}") long qwenUserId) {
@@ -60,6 +62,7 @@ public class AiReplyListener {
         this.agentSelector = agentSelector;
         this.agentPresenceService = agentPresenceService;
         this.csProperties = csProperties;
+        this.personaProperties = personaProperties;
         this.enabled = enabled;
         this.llamaUserId = llamaUserId;
         this.qwenUserId = qwenUserId;
@@ -88,7 +91,8 @@ public class AiReplyListener {
         for (Long aiId : targets) {
             try {
                 String role = roleOf(aiId);
-                String answer = aiClient.chat(role, buildPrompt(event));
+                String systemPrompt = systemPromptOf(aiId, role);
+                String answer = aiClient.chat(role, systemPrompt, buildPrompt(event));
                 if (answer == null || answer.isBlank()) {
                     answer = "我暂时没有生成回复。";
                 }
@@ -217,10 +221,28 @@ public class AiReplyListener {
     }
 
     private String roleOf(long aiId) {
-        if (aiId == qwenUserId || aiId == csProperties.getAfterSaleBotUserId()) {
-            return "qwen";
+        // 仅原 qwen 账号使用 qwen 模型；售前/售后机器人统一使用 llama3.1:8b。
+        return aiId == qwenUserId ? "qwen" : "llama";
+    }
+
+    /**
+     * 按机器人 ID 选择角色提示词：售前/售后机器人各用专属 persona，其余用模型默认提示词。
+     * 提示词与模型解耦：售前/售后共用 llama3.1:8b 但表现出不同服务身份。
+     */
+    private String systemPromptOf(long aiId, String role) {
+        if (aiId == csProperties.getPreSaleBotUserId()) {
+            return personaProperties.getPreSalePrompt();
         }
-        return "llama";
+        if (aiId == csProperties.getAfterSaleBotUserId()) {
+            return personaProperties.getAfterSalePrompt();
+        }
+        if (aiId == llamaUserId) {
+            return personaProperties.getLlamaPrompt();
+        }
+        if (aiId == qwenUserId) {
+            return personaProperties.getQwenPrompt();
+        }
+        return personaProperties.getDefaultPrompt();
     }
 
     private String buildPrompt(AiReplyEvent event) {

@@ -20,6 +20,8 @@ MERGE INTO im_user KEY(id) VALUES (19, 'sam', 'Sam', '', 1, CURRENT_TIMESTAMP, '
 MERGE INTO im_user KEY(id) VALUES (20, 'tina', 'Tina', '', 1, CURRENT_TIMESTAMP, '产品部', '13800000020');
 MERGE INTO im_user KEY(id) VALUES (21, 'llama', 'llama', '', 1, CURRENT_TIMESTAMP, 'AI 助手', '13800000021');
 MERGE INTO im_user KEY(id) VALUES (22, 'qwen', 'qwen', '', 1, CURRENT_TIMESTAMP, 'AI 助手', '13800000022');
+MERGE INTO im_user KEY(id) VALUES (29, 'pre_sale_bot', '售前机器人', '', 1, CURRENT_TIMESTAMP, '售前组', '13800000029');
+MERGE INTO im_user KEY(id) VALUES (30, 'after_sale_bot', '售后机器人', '', 1, CURRENT_TIMESTAMP, '售后组', '13800000030');
 
 MERGE INTO im_group (id, name, description, owner_id, member_count, fanout_mode, fanout_threshold, created_at) KEY(id) VALUES (1001, '产品讨论组', '产品需求与版本规划讨论', 1, 6, 2, 2, CURRENT_TIMESTAMP);
 MERGE INTO im_group (id, name, description, owner_id, member_count, fanout_mode, fanout_threshold, created_at) KEY(id) VALUES (1002, '研发协作组', '研发任务协作与技术方案', 2, 7, 2, 2, CURRENT_TIMESTAMP);

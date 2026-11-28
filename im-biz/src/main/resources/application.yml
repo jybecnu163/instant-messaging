@@ -27,8 +27,8 @@ im:
     service-owner-id: 1
     pre-sale-department: 售前组
     after-sale-department: 售后组
-    pre-sale-bot-user-id: 22
-    after-sale-bot-user-id: 22
+    pre-sale-bot-user-id: 29
+    after-sale-bot-user-id: 30
   ai:
     enabled: true
     llama-user-id: 21
@@ -37,6 +37,12 @@ im:
       base-url: http://localhost:11434
       llama-model: llama3.1:8b
       qwen-model: qwen3-coder:30b
+    personas:
+      default-prompt: "你是即时通讯中的 AI 助手。请用中文简洁、友好地回答问题。"
+      pre-sale-prompt: "你是商城的售前客服助手。请热情、专业地介绍商品信息、功能与适用场景，帮助客户挑选合适的商品；回答简洁、友好，不编造未提供的参数。"
+      after-sale-prompt: "你是商城的售后客服助手。请耐心协助客户处理订单、物流、退换货等问题，给出明确的解决步骤；回答简洁、友好，不承诺超出政策的补偿。"
+      llama-prompt: "你是即时通讯中的 AI 助手。请用中文简洁、友好地回答问题。"
+      qwen-prompt: "你是即时通讯中的 AI 助手。请用中文简洁、友好地回答问题。"
   gateway:
     enabled: true
     port: 8081

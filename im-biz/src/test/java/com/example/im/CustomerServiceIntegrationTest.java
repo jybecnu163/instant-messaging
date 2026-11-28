@@ -64,8 +64,14 @@ class CustomerServiceIntegrationTest {
                 .andExpect(jsonPath("$.data.roleLabels.OWNER").value("群主/管理员"))
                 .andExpect(jsonPath("$.data.roleLabels.AGENT").value("在线客服"))
                 .andExpect(jsonPath("$.data.roleLabels.BOT").value("智能助手"))
+                .andExpect(jsonPath("$.data.botUserId").value("30"))
+                .andExpect(jsonPath("$.data.botName")
+                        .value(org.hamcrest.Matchers.containsString("售后机器人")))
+                .andExpect(jsonPath("$.data.botModel").value("llama3.1:8b"))
                 .andExpect(jsonPath("$.data.notice")
-                        .value(org.hamcrest.Matchers.containsString("不参与咨询接待")));
+                        .value(org.hamcrest.Matchers.containsString("不参与咨询接待")))
+                .andExpect(jsonPath("$.data.notice")
+                        .value(org.hamcrest.Matchers.containsString("售后机器人")));
     }
 
     @Test

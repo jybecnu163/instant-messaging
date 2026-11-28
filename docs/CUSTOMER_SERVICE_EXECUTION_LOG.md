@@ -243,3 +243,34 @@
   - `CustomerServiceIntegrationTest`：断言 `ownerRole/ownerName/roleLabels/notice` 新字段。
 - 验收：`mvnw -q clean package`：PASS；端到端验证 bootstrap 返回 `ownerId=1, ownerName=Alice, ownerRole=OWNER, assignedAgentId=null, agentMode=BOT, notice` 明确说明“不参与咨询接待”，ROLE_DISPLAY_OK。
 - 结论：群成员结构未变，客户可见身份已明确区分群主/管理员、智能助手与在线客服。全程未执行 git push。
+
+---
+
+## 2026-11-27 新增售前/售后机器人（llama3.1:8b）并绑定商城入口
+
+- 需求：用 Ollama 的 llama3.1:8b 生成售前/售后两个机器人角色，分别加入售前组/售后组；商城商品页绑售前机器人、订单页绑售后机器人。
+- 改动：
+  - `im-infra/data.sql` 与 `mysql/data.sql`：新增用户 29 `pre_sale_bot`（售前机器人，售前组）、30 `after_sale_bot`（售后机器人，售后组）。
+  - `im-biz/application.yml` 与测试配置：`pre-sale-bot-user-id: 29`、`after-sale-bot-user-id: 30`。
+  - `AiReplyListener.roleOf()`：仅原 qwen(22) 使用 qwen 模型，新机器人统一走 llama（llama3.1:8b）。
+  - `CustomerServiceController.bootstrap`：机器人名称从 UserService 动态获取，新增 `botModel=llama3.1:8b`，notice 改为动态名称与模型说明。
+  - `CustomerServiceIntegrationTest`：断言 botUserId=30、botName 含“售后机器人”、botModel=llama3.1:8b、notice 文案。
+- 过程问题：运行时首次未读到新种子数据，因本地 Maven 仓库的 im-infra jar 为旧版本；执行 `mvnw -DskipTests install` 后重启，应用启动时 data.sql 自动补入 29/30 用户，问题消除。
+- 验收：`mvnw -q clean package`：PASS。端到端验证：商品入口 `dept=售前组, botUserId=29, botName=售前机器人（智能助手）, botModel=llama3.1:8b`；订单入口 `dept=售后组, botUserId=30, botName=售后机器人（智能助手）, botModel=llama3.1:8b`，BOT_BINDING_OK。
+- 结论：商品售前、订单售后分别绑定到独立机器人，均由 llama3.1:8b 驱动，机器人归属对应部门。全程未执行 git push。
+
+---
+
+## 2026-11-27 角色区分提示词（售前/售后共用 llama3.1:8b）
+
+- 需求：售前/售后机器人使用不同角色提示词，但底层均使用 llama3.1:8b 处理。
+- 改动：
+  - `AiClient`：新增 `chat(role, systemPrompt, prompt)` 默认方法（兼容原两参方法）。
+  - `OllamaClient`：实现带 systemPrompt 的方法，按 role 选模型，system prompt 外部注入。
+  - 新增 `AiPersonaProperties`：`im.ai.personas.*` 配置 default / pre-sale / after-sale / llama / qwen 提示词。
+  - `application.yml`（主/测试）：配置售前提示词“售前客服助手…介绍商品”、售后提示词“售后客服助手…处理订单退换货”。
+  - `AiReplyListener`：注入 `AiPersonaProperties`，新增 `systemPromptOf(aiId, role)`，按机器人 ID 选提示词；`roleOf()` 仍只按 qwen(22) 区分模型，售前/售后统一 llama。
+  - `AiPersonaTest`：验证售前/售后角色提示词不同、模型角色均为 llama。
+- 验收：`mvnw -q test`：PASS（31 个测试）。端到端（全新业务键）：PRODUCT → 售前组 / bot 29 / llama3.1:8b，回复体现商品介绍；ORDER → 售后组 / bot 30 / llama3.1:8b，回复体现订单查询引导，FRESH_PERSONA_E2E_OK。
+- 注意：旧群保留原有 botUserId（幂等设计），不会自动切换到新机器人；需新业务键才会创建新群并使用新角色提示词。
+- 结论：售前/售后角色提示词已配置化并生效，共用 llama3.1:8b 但表现出不同服务身份。全程未执行 git push。
