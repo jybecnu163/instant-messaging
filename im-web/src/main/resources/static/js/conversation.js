@@ -139,12 +139,37 @@ function renderMessages() {
         } else {
             body = escapeHtml(m.content);
         }
+        const suggestions = m.extra && Array.isArray(m.extra.suggestions)
+            ? m.extra.suggestions.filter(q => typeof q === 'string' && q.trim()).slice(0, 3)
+            : [];
+        const suggestionKey = messageKey(m);
+        if (suggestions.length > 0) {
+            suggestionsMap[suggestionKey] = suggestions;
+        }
+        const suggestionHtml = suggestions.length > 0
+            ? `<div class="suggestion-list">${suggestions.map((q, i) =>
+                `<button type="button" class="suggestion-btn" data-suggestion-key="${escapeHtml(suggestionKey)}" ` +
+                `data-suggestion-index="${i}"${usedSuggestions.has(suggestionKey) ? ' disabled' : ''}>` +
+                `${escapeHtml(q)}</button>`).join('')}</div>`
+            : '';
         parts.push(`<div class="msg ${mine ? 'mine' : ''}">` +
             `<span class="msg-avatar">${escapeHtml(initial(sender))}</span>` +
             `<div class="msg-content"><div class="meta">${escapeHtml(sender)} · ${time}</div>` +
-            `<div class="bubble">${body}</div></div></div>`);
+            `<div class="bubble">${body}</div>${suggestionHtml}</div></div>`);
     });
     container.innerHTML = parts.join('');
+    container.querySelectorAll('.suggestion-btn').forEach(button => {
+        button.addEventListener('click', () => {
+            const questions = suggestionsMap[button.dataset.suggestionKey] || [];
+            const question = questions[Number(button.dataset.suggestionIndex)];
+            if (button.disabled || !question) {
+                return;
+            }
+            button.disabled = true;
+            usedSuggestions.add(button.dataset.suggestionKey);
+            sendSuggestedQuestion(question);
+        });
+    });
     container.scrollTop = container.scrollHeight;
 }
 

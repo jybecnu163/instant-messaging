@@ -57,6 +57,24 @@ function sendText() {
 }
 
 /**
+ * 点击追问建议：作为普通客户消息发送，继续走既有 AI 回复链路。
+ */
+function sendSuggestedQuestion(question) {
+    const text = typeof question === 'string' ? question.trim() : '';
+    if (!text || !currentConversation) {
+        return;
+    }
+    const message = baseMessage();
+    message.content = text;
+    appendMessage({
+        msgId: message.msgId, conversationId: currentConversation, seq: 0,
+        fromUserId: userId, msgType: 'TEXT', content: text, createdAt: Date.now(),
+        extra: message.extra, optimistic: true, confirmed: false
+    });
+    sendPacket('MSG_SEND', message);
+}
+
+/**
  * 上传并发送附件消息，图片 / 语音 / 文件共用此流程。
  */
 async function sendPickedFile() {

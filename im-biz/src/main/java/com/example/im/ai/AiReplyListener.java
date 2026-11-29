@@ -37,6 +37,20 @@ public class AiReplyListener {
 
     private static final Logger log = LoggerFactory.getLogger(AiReplyListener.class);
 
+    private static final String FOLLOWUP_INSTRUCTION = """
+            
+            输出格式必须严格如下，不要输出其他内容：
+            第一行：用中文简洁回答用户。
+            第二行：---FOLLOWUPS---
+            接下来三行：必须正好 3 个用户最可能追问的短问题，每行一个，不要编号，不要重复，不要包含“转人工”等人工客服关键词，少于或多于 3 个都不符合要求。
+            示例：
+            支持七天无理由退货。
+            ---FOLLOWUPS---
+            怎么申请退货？
+            运费谁承担？
+            多久能退款？
+            """;
+
     private final AiClient aiClient;
     private final MessageService messageService;
     private final UserService userService;
@@ -103,11 +117,20 @@ public class AiReplyListener {
             try {
                 String role = roleOf(aiId);
                 String systemPrompt = systemPromptOf(aiId, role);
-                String answer = aiClient.chat(role, systemPrompt, buildPrompt(event));
+                boolean serviceBot = isServiceBot(aiId);
+                String answer = aiClient.chat(role,
+                        serviceBot ? systemPrompt + FOLLOWUP_INSTRUCTION : systemPrompt,
+                        buildPrompt(event));
                 if (answer == null || answer.isBlank()) {
                     answer = "我暂时没有生成回复。";
                 }
-                sendReply(aiId, event, answer);
+                FollowUpParser.Result parsed = serviceBot
+                        ? FollowUpParser.parse(answer, handoffService::matchesHandoffIntent)
+                        : new FollowUpParser.Result(answer, List.of());
+                boolean answerMissing = parsed.answer().isBlank();
+                String content = answerMissing ? "我暂时没有生成回复。" : parsed.answer();
+                List<String> suggestions = answerMissing ? List.of() : parsed.suggestions();
+                sendReply(aiId, event, content, suggestions);
             } catch (Exception e) {
                 log.warn("AI 自动回复失败，aiId={}", aiId, e);
             }
@@ -309,6 +332,11 @@ public class AiReplyListener {
                 || userId == csProperties.getAfterSaleBotUserId();
     }
 
+    private boolean isServiceBot(long aiId) {
+        return aiId == csProperties.getPreSaleBotUserId()
+                || aiId == csProperties.getAfterSaleBotUserId();
+    }
+
     private String roleOf(long aiId) {
         // 仅原 qwen 账号使用 qwen 模型；售前/售后机器人统一使用 llama3.1:8b。
         return aiId == qwenUserId ? "qwen" : "llama";
@@ -344,6 +372,10 @@ public class AiReplyListener {
     }
 
     private void sendReply(long aiId, AiReplyEvent event, String answer) {
+        sendReply(aiId, event, answer, List.of());
+    }
+
+    private void sendReply(long aiId, AiReplyEvent event, String answer, List<String> suggestions) {
         ChatMessage reply = new ChatMessage();
         reply.setMsgId("ai-" + event.getMsgId() + "-" + aiId);
         reply.setConversationType(event.getConversationType());
@@ -354,6 +386,9 @@ public class AiReplyListener {
         }
         reply.setMsgType(MsgType.TEXT);
         reply.setContent(answer);
+        if (suggestions != null && !suggestions.isEmpty()) {
+            reply.setExtra(Map.of("suggestions", suggestions));
+        }
         messageService.send(aiId, reply);
     }
 }

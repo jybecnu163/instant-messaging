@@ -49,6 +49,8 @@ async function logout() {
     currentGroupId = null;
     lastSeqMap = {};
     messagesMap = {};
+    suggestionsMap = {};
+    usedSuggestions.clear();
     seenMessageKeys = {};
     pendingMentionIds.clear();
     pendingMentionAll = false;

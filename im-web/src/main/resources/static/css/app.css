@@ -478,6 +478,28 @@ body.embed-mode .create-group { display: none; }
 .biz-card-label { flex: 0 0 68px; color: var(--muted); }
 .biz-card-value { flex: 1; color: var(--ink); font-weight: 600; word-break: break-word; }
 
+/* AI 回答下方的追问建议 */
+.suggestion-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.suggestion-btn {
+  padding: 6px 10px;
+  border: 1px solid #d8e1ff;
+  border-radius: 9px;
+  background: #f7f9ff;
+  color: var(--primary-dark);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  box-shadow: none;
+  transition: background .15s ease, border-color .15s ease;
+}
+.suggestion-btn:hover { background: #e8eeff; border-color: #b9c6ff; transform: none; box-shadow: none; }
+.suggestion-btn:disabled { opacity: .5; cursor: default; }
+
 .empty-state {
   height: 100%;
   display: flex;
