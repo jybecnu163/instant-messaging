@@ -3,6 +3,8 @@ package com.example.im.gateway.handler;
 import com.example.im.auth.AuthService;
 import com.example.im.auth.AuthSession;
 import com.example.im.common.JsonUtils;
+import com.example.im.group.GroupMember;
+import com.example.im.group.GroupService;
 import com.example.im.gateway.session.SessionManager;
 import com.example.im.protocol.AckReq;
 import com.example.im.protocol.ChatMessage;
@@ -11,13 +13,17 @@ import com.example.im.protocol.MessageApi;
 import com.example.im.protocol.Packet;
 import com.example.im.protocol.PullMessageReq;
 import com.example.im.protocol.SendMessageResp;
+import com.example.im.protocol.TypingSink;
 import com.fasterxml.jackson.databind.JsonNode;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.handler.codec.http.websocketx.TextWebSocketFrame;
 import io.netty.util.AttributeKey;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -33,13 +39,19 @@ public class PacketDispatcher {
     private final AuthService authService;
     private final MessageApi messageApi;
     private final SessionManager sessionManager;
+    private final GroupService groupService;
+    private final TypingSink typingSink;
 
     public PacketDispatcher(AuthService authService,
                             MessageApi messageApi,
-                            SessionManager sessionManager) {
+                            SessionManager sessionManager,
+                            ObjectProvider<GroupService> groupServiceProvider,
+                            ObjectProvider<TypingSink> typingSinkProvider) {
         this.authService = authService;
         this.messageApi = messageApi;
         this.sessionManager = sessionManager;
+        this.groupService = groupServiceProvider.getIfAvailable();
+        this.typingSink = typingSinkProvider.getIfAvailable();
     }
 
     /**
@@ -57,6 +69,9 @@ public class PacketDispatcher {
                 case MSG_SEND -> sendMessage(channel, packet);
                 case MSG_PULL -> pull(channel, packet);
                 case MSG_ACK -> ack(channel, packet);
+                case MSG_RECALL -> recall(channel, packet);
+                case MSG_EDIT -> edit(channel, packet);
+                case TYPING -> typing(channel, packet);
                 case HEARTBEAT -> send(channel, Cmd.HEARTBEAT, Map.of("timestamp", System.currentTimeMillis()));
                 default -> send(channel, Cmd.ERROR, Map.of("message", "不支持的命令"));
             }
@@ -125,6 +140,58 @@ public class PacketDispatcher {
         if (request != null && request.getMsgId() != null) {
             messageApi.ack(userId, request.getMsgId(), request.getAckType());
         }
+    }
+
+    private void recall(Channel channel, Packet packet) {
+        Long userId = channel.attr(USER_ID).get();
+        if (userId == null) {
+            return;
+        }
+        Map<String, Object> body = packet.bodyAs(Map.class);
+        if (body != null && body.get("msgId") != null) {
+            messageApi.recall(userId, String.valueOf(body.get("msgId")));
+        }
+    }
+
+    private void edit(Channel channel, Packet packet) {
+        Long userId = channel.attr(USER_ID).get();
+        if (userId == null) {
+            return;
+        }
+        Map<String, Object> body = packet.bodyAs(Map.class);
+        if (body != null && body.get("msgId") != null && body.get("content") != null) {
+            messageApi.edit(userId, String.valueOf(body.get("msgId")), String.valueOf(body.get("content")));
+        }
+    }
+
+    private void typing(Channel channel, Packet packet) {
+        Long userId = channel.attr(USER_ID).get();
+        if (userId == null || groupService == null || typingSink == null) {
+            return;
+        }
+        Map<String, Object> body = packet.bodyAs(Map.class);
+        if (body == null || body.get("groupId") == null) {
+            return;
+        }
+        long groupId;
+        try {
+            groupId = Long.parseLong(String.valueOf(body.get("groupId")));
+        } catch (NumberFormatException e) {
+            return;
+        }
+        if (!groupService.isMember(groupId, userId)) {
+            return;
+        }
+        List<Long> targets = new ArrayList<>();
+        for (GroupMember member : groupService.members(groupId)) {
+            if (member.getUserId() != userId) {
+                targets.add(member.getUserId());
+            }
+        }
+        typingSink.pushTyping(targets, Map.of(
+                "groupId", groupId,
+                "userId", userId,
+                "typing", body.get("typing") == null || Boolean.parseBoolean(String.valueOf(body.get("typing")))));
     }
 
     private void send(Channel channel, Cmd cmd, Object body) {

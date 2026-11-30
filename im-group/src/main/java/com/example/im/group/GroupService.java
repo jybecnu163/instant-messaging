@@ -389,6 +389,36 @@ public class GroupService {
                 GROUP_MAPPER, userId);
     }
 
+    /**
+     * 关闭服务会话：保留群与历史，仅标记生命周期状态。
+     */
+    public void closeServiceGroup(long groupId, long operatorId) {
+        Group group = getGroup(groupId);
+        if (group == null || !"SERVICE".equalsIgnoreCase(group.getGroupType())) {
+            throw new BizException(ErrorCode.PARAM_ERROR, "不是客服服务群");
+        }
+        if (operatorId > 0 && !isMember(groupId, operatorId) && operatorId != group.getOwnerId()) {
+            throw new BizException(ErrorCode.FORBIDDEN, "无权关闭该会话");
+        }
+        jdbcTemplate.update(
+                "UPDATE im_group SET service_status = 'CLOSED', closed_at = ? WHERE id = ?",
+                Timestamp.from(Instant.now()), groupId);
+    }
+
+    /**
+     * 为服务群分配客服；已存在成员时幂等。
+     */
+    public void assignServiceAgent(long groupId, long agentId, long operatorId) {
+        Group group = getGroup(groupId);
+        if (group == null || !"SERVICE".equalsIgnoreCase(group.getGroupType())) {
+            throw new BizException(ErrorCode.PARAM_ERROR, "不是客服服务群");
+        }
+        if (operatorId > 0 && !isMember(groupId, operatorId) && operatorId != group.getOwnerId()) {
+            throw new BizException(ErrorCode.FORBIDDEN, "无权操作该会话");
+        }
+        ensureServiceMember(groupId, agentId, 0);
+    }
+
     public List<GroupMember> members(long groupId) {
         return jdbcTemplate.query(
                 "SELECT group_id, user_id, role, joined_at FROM im_group_member " +

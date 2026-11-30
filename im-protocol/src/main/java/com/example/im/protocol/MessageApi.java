@@ -7,4 +7,10 @@ public interface MessageApi {
     PullMessageResp pull(long userId, String conversationId, long lastSeq, int limit);
 
     void ack(long userId, String msgId, int ackType);
+
+    default void recall(long userId, String msgId) {
+    }
+
+    default void edit(long userId, String msgId, String content) {
+    }
 }

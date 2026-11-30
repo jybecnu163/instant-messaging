@@ -11,6 +11,7 @@ function hideMentionPopup() {
 function handleInputChange() {
     autoResizeInput();
     updateMentionPopup();
+    notifyTyping();
 }
 
 /**

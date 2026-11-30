@@ -51,6 +51,8 @@ async function logout() {
     messagesMap = {};
     suggestionsMap = {};
     usedSuggestions.clear();
+    readStatusMap = {};
+    typingUsers = {};
     seenMessageKeys = {};
     pendingMentionIds.clear();
     pendingMentionAll = false;

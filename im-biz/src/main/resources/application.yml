@@ -20,6 +20,11 @@ spring:
       max-request-size: 20MB
 
 im:
+  auth:
+    require-token: true
+    token-ttl-seconds: 86400
+    admin-users:
+      - admin
   cs:
     enabled: true
     shared-secret: change-me

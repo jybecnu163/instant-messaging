@@ -4,12 +4,12 @@ import com.example.im.protocol.ChatMessage;
 import com.example.im.protocol.MessageApi;
 import com.example.im.protocol.PullMessageResp;
 import com.example.im.protocol.SendMessageResp;
-import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.Configuration;
 
-@SpringBootConfiguration
+@Configuration
 @EnableAutoConfiguration
 @ComponentScan("com.example.im")
 public class GatewayTestApplication {

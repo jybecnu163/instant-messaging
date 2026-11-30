@@ -3,7 +3,9 @@ package com.example.im.ai;
 import com.example.im.common.BizException;
 import com.example.im.cs.AgentPresenceService;
 import com.example.im.cs.AgentSelector;
+import com.example.im.common.ConversationIds;
 import com.example.im.cs.CsProperties;
+import com.example.im.cs.KnowledgeService;
 import com.example.im.cs.HandoffResult;
 import com.example.im.cs.HumanHandoffService;
 import com.example.im.group.GroupMember;
@@ -18,6 +20,7 @@ import com.example.im.user.UserService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
@@ -60,6 +63,8 @@ public class AiReplyListener {
     private final HumanHandoffService handoffService;
     private final CsProperties csProperties;
     private final AiPersonaProperties personaProperties;
+    private final KnowledgeService knowledgeService;
+    private final JdbcTemplate jdbcTemplate;
     private final boolean enabled;
     private final long llamaUserId;
     private final long qwenUserId;
@@ -73,6 +78,8 @@ public class AiReplyListener {
                            HumanHandoffService handoffService,
                            CsProperties csProperties,
                            AiPersonaProperties personaProperties,
+                           KnowledgeService knowledgeService,
+                           JdbcTemplate jdbcTemplate,
                            @Value("${im.ai.enabled:true}") boolean enabled,
                            @Value("${im.ai.llama-user-id:21}") long llamaUserId,
                            @Value("${im.ai.qwen-user-id:22}") long qwenUserId) {
@@ -85,6 +92,8 @@ public class AiReplyListener {
         this.handoffService = handoffService;
         this.csProperties = csProperties;
         this.personaProperties = personaProperties;
+        this.knowledgeService = knowledgeService;
+        this.jdbcTemplate = jdbcTemplate;
         this.enabled = enabled;
         this.llamaUserId = llamaUserId;
         this.qwenUserId = qwenUserId;
@@ -118,9 +127,13 @@ public class AiReplyListener {
                 String role = roleOf(aiId);
                 String systemPrompt = systemPromptOf(aiId, role);
                 boolean serviceBot = isServiceBot(aiId);
+                String prompt = buildPrompt(event);
+                if (serviceBot) {
+                    prompt += businessContext(event);
+                }
                 String answer = aiClient.chat(role,
                         serviceBot ? systemPrompt + FOLLOWUP_INSTRUCTION : systemPrompt,
-                        buildPrompt(event));
+                        prompt);
                 if (answer == null || answer.isBlank()) {
                     answer = "我暂时没有生成回复。";
                 }
@@ -369,6 +382,26 @@ public class AiReplyListener {
             return "群聊中用户 " + sender + " 提到了你，请结合上下文简短回复：\n" + content;
         }
         return "用户 " + sender + " 在私聊中对你说：\n" + content;
+    }
+
+    /**
+     * 把业务卡片与命中的知识片段注入提示词，让售前/售后机器人基于真实业务数据回答。
+     */
+    private String businessContext(AiReplyEvent event) {
+        StringBuilder context = new StringBuilder();
+        if (event.getGroupId() != null && event.getGroupId() > 0) {
+            List<String> cards = jdbcTemplate.queryForList(
+                    "SELECT extra_json FROM im_message WHERE conversation_id = ? " +
+                            "AND msg_type = 'CUSTOM' AND extra_json LIKE '%card%' ORDER BY seq DESC LIMIT 1",
+                    String.class, ConversationIds.group(event.getGroupId()));
+            if (!cards.isEmpty()) {
+                context.append("\n当前业务卡片：").append(cards.get(0));
+            }
+        }
+        for (KnowledgeService.Knowledge knowledge : knowledgeService.search("mall", event.getContent(), 3)) {
+            context.append("\n知识[").append(knowledge.title()).append("]：").append(knowledge.content());
+        }
+        return context.toString();
     }
 
     private void sendReply(long aiId, AiReplyEvent event, String answer) {

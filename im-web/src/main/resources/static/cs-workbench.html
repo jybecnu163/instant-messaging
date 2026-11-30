@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>客服工作台</title>
+    <link rel="stylesheet" href="/css/app.css">
+    <style>
+        .workbench-table-wrap {
+            max-height: 60vh;
+            overflow-y: auto;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            margin-bottom: 12px;
+        }
+        .workbench-table thead th {
+            position: sticky;
+            top: 0;
+            background: #f9fafb;
+            z-index: 1;
+            box-shadow: inset 0 -1px 0 #e5e7eb;
+        }
+        .workbench-table tr.selected {
+            background: #eef2ff;
+        }
+        .wb-member-list {
+            max-width: 260px;
+            white-space: normal;
+            word-break: break-all;
+        }
+        .wb-member-tag {
+            display: inline-block;
+            margin: 2px 4px 2px 0;
+            padding: 1px 6px;
+            border-radius: 10px;
+            background: #f3f4f6;
+            font-size: 12px;
+            color: #374151;
+        }
+        .wb-checkbox-cell {
+            width: 36px;
+            text-align: center;
+        }
+        .wb-checkbox-cell input {
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+<div class="workbench">
+    <h1>客服工作台</h1>
+
+    <!-- 第一行：登录 / 状态 / 刷新 -->
+    <div class="workbench-bar">
+        <input id="wbUser" value="alice" placeholder="客服账号">
+        <button onclick="workbenchLogin()">登录</button>
+        <select id="wbStatus" onchange="loadWorkbenchGroups()">
+            <option value="">全部状态</option>
+            <option value="ACTIVE">服务中</option>
+            <option value="CLOSED">已结束</option>
+        </select>
+        <button onclick="loadWorkbenchGroups()">刷新</button>
+        <span id="wbError" class="workbench-error"></span>
+    </div>
+
+    <!-- 第二行：分配操作（已提到顶端） -->
+    <div class="workbench-bar">
+        <input id="wbAgentId" placeholder="要分配的客服 ID">
+        <button onclick="assignWorkbenchAgent()">分配到选中会话</button>
+        <span id="wbSelectedInfo" class="hint"></span>
+    </div>
+
+    <!-- 可上下滚动的表格区域 -->
+    <div class="workbench-table-wrap">
+        <table class="workbench-table">
+            <thead>
+            <tr>
+                <th class="wb-checkbox-cell">
+                    <input type="checkbox" id="wbSelectAll" onchange="toggleSelectAll(this.checked)">
+                </th>
+                <th>会话</th>
+                <th>业务</th>
+                <th>业务键</th>
+                <th>状态</th>
+                <th>群成员（非管理员）</th>
+                <th>操作</th>
+            </tr>
+            </thead>
+            <tbody id="wbRows"></tbody>
+        </table>
+    </div>
+</div>
+<script src="/js/state.js"></script>
+<script src="/js/utils.js"></script>
+<script src="/js/api.js"></script>
+<script src="/js/cs-workbench.js"></script>
+</body>
+</html>

@@ -23,7 +23,7 @@ function toggleSection(section) {
 }
 
 function applySectionState() {
-    ['user', 'group'].forEach(section => {
+    ['user', 'group', 'message'].forEach(section => {
         let collapsed = false;
         try {
             collapsed = localStorage.getItem('im.section.' + section) === '1';

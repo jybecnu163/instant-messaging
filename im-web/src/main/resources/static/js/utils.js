@@ -12,6 +12,16 @@ function escapeHtml(value) {
         .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
 }
 
+/**
+ * 文件 URL 附加 token，供 img/audio/a 标签通过受控下载接口访问。
+ */
+function fileUrl(url) {
+    if (!url || !token) {
+        return url || '';
+    }
+    return url + (url.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(token);
+}
+
 function initial(value) {
     const text = String(value == null ? '' : value).trim();
     return text ? text.charAt(0).toUpperCase() : '?';

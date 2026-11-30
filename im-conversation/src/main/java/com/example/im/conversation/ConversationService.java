@@ -56,6 +56,30 @@ public class ConversationService {
         return id;
     }
 
+    /**
+     * 服务端保存的用户会话拉取位点，供换设备/刷新页面时接续。
+     */
+    public long cursor(long userId, String conversationId) {
+        List<Long> rows = jdbcTemplate.queryForList(
+                "SELECT last_seq FROM im_conversation_cursor WHERE user_id = ? AND conversation_id = ?",
+                Long.class, userId, conversationId);
+        return rows.isEmpty() || rows.get(0) == null ? 0L : rows.get(0);
+    }
+
+    public void advanceCursor(long userId, String conversationId, long seq) {
+        try {
+            jdbcTemplate.update(
+                    "INSERT INTO im_conversation_cursor (user_id, conversation_id, last_seq, updated_at) " +
+                            "VALUES (?, ?, ?, ?)",
+                    userId, conversationId, seq, Timestamp.from(Instant.now()));
+        } catch (org.springframework.dao.DuplicateKeyException ignored) {
+            jdbcTemplate.update(
+                    "UPDATE im_conversation_cursor SET last_seq = ?, updated_at = ? " +
+                            "WHERE user_id = ? AND conversation_id = ? AND last_seq < ?",
+                    seq, Timestamp.from(Instant.now()), userId, conversationId, seq);
+        }
+    }
+
     public void touch(String conversationId, long seq) {
         jdbcTemplate.update(
                 "UPDATE im_conversation SET last_msg_seq = ?, updated_at = ? WHERE id = ?",

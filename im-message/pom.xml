@@ -25,6 +25,11 @@
         </dependency>
         <dependency>
             <groupId>com.example</groupId>
+            <artifactId>im-push</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.example</groupId>
             <artifactId>im-conversation</artifactId>
             <version>${project.version}</version>
         </dependency>

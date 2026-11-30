@@ -30,6 +30,14 @@ public class UserService {
                         "FROM im_user ORDER BY id", USER_MAPPER);
     }
 
+    /**
+     * 启用/禁用用户：status=1 正常，status=0 禁止登录与访问。
+     */
+    public void setStatus(long id, int status) {
+        jdbcTemplate.update("UPDATE im_user SET status = ? WHERE id = ?",
+                status == 0 ? 0 : 1, id);
+    }
+
     public User findById(long id) {
         List<User> users = jdbcTemplate.query(
                 "SELECT id, username, nickname, avatar, " +

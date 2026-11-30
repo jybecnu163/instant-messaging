@@ -5,68 +5,90 @@ import com.example.im.common.ErrorCode;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
-import java.util.Map;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 认证服务：当前使用内存 Map 保存 token 到 {@link AuthSession} 的映射。
+ * 认证服务：token 持久化到 im_auth_token，重启后仍有效并支持过期。
  */
 @Service
 public class AuthService {
 
     private final JdbcTemplate jdbcTemplate;
-    private final Map<String, AuthSession> tokens = new ConcurrentHashMap<>();
+    private final AuthProperties properties;
 
-    public AuthService(JdbcTemplate jdbcTemplate) {
+    public AuthService(JdbcTemplate jdbcTemplate, AuthProperties properties) {
         this.jdbcTemplate = jdbcTemplate;
+        this.properties = properties;
     }
 
-    /**
-     * 校验用户名并签发 token；token 保存在内存 map 中。
-     */
     public String login(String username) {
         Long userId = jdbcTemplate.queryForObject(
                 "SELECT id FROM im_user WHERE username = ?", Long.class, username);
         if (userId == null) {
             throw new BizException(ErrorCode.UNAUTHORIZED, "用户不存在");
         }
-        String token = UUID.randomUUID().toString().replace("-", "");
-        tokens.put(token, new AuthSession(userId, username, AuthSession.ROLE_AGENT, null, null));
-        return token;
+        Integer status = jdbcTemplate.queryForObject(
+                "SELECT status FROM im_user WHERE id = ?", Integer.class, userId);
+        if (status != null && status == 0) {
+            throw new BizException(ErrorCode.UNAUTHORIZED, "用户已被禁用");
+        }
+        String role = properties.isAdmin(username) ? AuthSession.ROLE_ADMIN : AuthSession.ROLE_AGENT;
+        return createToken(userId, username, role, null, null);
     }
 
-    /**
-     * 为客服接入场景签发带角色与外部身份的 token。
-     */
     public String issueToken(long userId, String username, String role,
                              String tenantId, String externalUserId) {
+        return createToken(userId, username, role, tenantId, externalUserId);
+    }
+
+    private String createToken(long userId, String username, String role,
+                               String tenantId, String externalUserId) {
         String token = UUID.randomUUID().toString().replace("-", "");
-        tokens.put(token, new AuthSession(userId, username, role, tenantId, externalUserId));
+        long now = System.currentTimeMillis();
+        long expiresAt = now + properties.getTokenTtlSeconds() * 1000L;
+        jdbcTemplate.update(
+                "INSERT INTO im_auth_token " +
+                        "(token, user_id, username, role, tenant_id, external_user_id, issued_at, expires_at, created_at) " +
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                token, userId, username, role, tenantId, externalUserId,
+                now, expiresAt, Timestamp.from(Instant.now()));
         return token;
     }
 
-    /**
-     * 解析 token 对应的完整认证会话。
-     */
     public AuthSession resolveSession(String token) {
-        return token == null ? null : tokens.get(token);
+        if (token == null || token.isBlank()) {
+            return null;
+        }
+        List<AuthSession> sessions = jdbcTemplate.query(
+                "SELECT user_id, username, role, tenant_id, external_user_id, issued_at, expires_at " +
+                        "FROM im_auth_token WHERE token = ?",
+                (rs, rowNum) -> new AuthSession(
+                        rs.getLong("user_id"), rs.getString("username"), rs.getString("role"),
+                        rs.getString("tenant_id"), rs.getString("external_user_id"),
+                        rs.getLong("issued_at"), rs.getLong("expires_at")),
+                token);
+        if (sessions.isEmpty()) {
+            return null;
+        }
+        AuthSession session = sessions.get(0);
+        if (session.isExpired()) {
+            logout(token);
+            return null;
+        }
+        return session;
     }
 
-    /**
-     * 兼容原有网关调用：只返回 userId。
-     */
     public Long resolve(String token) {
         AuthSession session = resolveSession(token);
         return session == null ? null : session.getUserId();
     }
 
-    /**
-     * 移除 token，使其无法再通过 WebSocket 登录解析。
-     */
     public void logout(String token) {
         if (token != null) {
-            tokens.remove(token);
+            jdbcTemplate.update("DELETE FROM im_auth_token WHERE token = ?", token);
         }
     }
 }

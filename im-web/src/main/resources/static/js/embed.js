@@ -43,6 +43,32 @@ async function initEmbedMode() {
 }
 
 /**
+ * 客户评价当前服务会话。
+ */
+async function rateEmbedService() {
+    if (!currentGroupId) {
+        return;
+    }
+    const score = prompt('请为本次服务打分（1-5 分）', '5');
+    if (!score) {
+        return;
+    }
+    const value = Number(score);
+    if (!Number.isInteger(value) || value < 1 || value > 5) {
+        alert('请输入 1 到 5 的整数');
+        return;
+    }
+    const comment = prompt('补充评价（选填）', '') || '';
+    try {
+        await api(`/api/cs/groups/${currentGroupId}/rating?userId=${encodeURIComponent(userId)}` +
+            `&score=${value}&comment=${encodeURIComponent(comment)}`, {method: 'POST'});
+        alert('感谢您的评价');
+    } catch (error) {
+        alert(error.message);
+    }
+}
+
+/**
  * 生成聊天头身份摘要：群主/管理员、智能助手与在线客服分别标注。
  */
 function buildRoleSummary(data) {

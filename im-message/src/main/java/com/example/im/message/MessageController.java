@@ -16,6 +16,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Map;
+
 @RestController
 @RequestMapping("/api/messages")
 public class MessageController {
@@ -48,6 +50,30 @@ public class MessageController {
     public ApiResult<Void> ack(@RequestParam("userId") long userId, @RequestBody AckReq request) {
         AuthContext.assertSameUser(userId);
         messageService.ack(userId, request.getMsgId(), request.getAckType());
+        return ApiResult.ok();
+    }
+
+    @GetMapping("/read-status")
+    public ApiResult<Map<String, Integer>> readStatus(@RequestParam("userId") long userId,
+                                                      @RequestParam("conversationId") String conversationId) {
+        AuthContext.assertSameUser(userId);
+        return ApiResult.ok(messageService.readStatus(userId, conversationId));
+    }
+
+    @PostMapping("/recall")
+    public ApiResult<Void> recall(@RequestParam("userId") long userId,
+                                  @RequestParam("msgId") String msgId) {
+        AuthContext.assertSameUser(userId);
+        messageService.recall(userId, msgId);
+        return ApiResult.ok();
+    }
+
+    @PostMapping("/edit")
+    public ApiResult<Void> edit(@RequestParam("userId") long userId,
+                                @RequestParam("msgId") String msgId,
+                                @RequestParam("content") String content) {
+        AuthContext.assertSameUser(userId);
+        messageService.edit(userId, msgId, content);
         return ApiResult.ok();
     }
 

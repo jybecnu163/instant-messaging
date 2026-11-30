@@ -41,6 +41,12 @@ public class InMemoryRouteRegistry implements RouteRegistry {
     }
 
     @Override
+    public int onlineDeviceCount(long userId) {
+        Map<String, String> devices = routes.get(userId);
+        return devices == null ? 0 : devices.size();
+    }
+
+    @Override
     public Set<String> gatewayIds(long userId) {
         Map<String, String> devices = routes.get(userId);
         if (devices == null || devices.isEmpty()) {

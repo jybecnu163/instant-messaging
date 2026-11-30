@@ -9,7 +9,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-@SpringBootTest(properties = {
+@SpringBootTest(classes = GatewayTestApplication.class, properties = {
         "im.gateway.enabled=false",
         "spring.sql.init.mode=always",
         "spring.sql.init.schema-locations=classpath:schema.sql"

@@ -42,13 +42,24 @@ public final class AuthContext {
     }
 
     /**
-     * 客户只能使用自己 token 中的 userId 访问会话与消息。
+     * 用户只能使用自己 token 中的 userId 访问会话与消息。
+     * 无上下文（测试环境关闭鉴权）时保持原有行为。
      */
     public static void assertSameUser(long userId) {
         Session session = current();
-        if (session != null && "CUSTOMER".equalsIgnoreCase(session.role)
+        if (session != null
                 && (session.userId == null || session.userId.longValue() != userId)) {
-            throw new BizException(ErrorCode.FORBIDDEN, "无权访问其他客户的会话");
+            throw new BizException(ErrorCode.FORBIDDEN, "无权访问其他用户的会话");
+        }
+    }
+
+    /**
+     * 仅管理员可访问管理接口；无上下文（测试环境关闭鉴权）时放行。
+     */
+    public static void assertAdmin() {
+        Session session = current();
+        if (session != null && !"ADMIN".equalsIgnoreCase(session.role)) {
+            throw new BizException(ErrorCode.FORBIDDEN, "仅管理员可执行此操作");
         }
     }
 

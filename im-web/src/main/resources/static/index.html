@@ -43,6 +43,13 @@
         <input id="groupSearch" class="section-search" placeholder="搜索群组" oninput="renderGroups()">
         <div id="groupList" class="contact-list"></div>
 
+        <div class="section-head" onclick="toggleSection('message')">
+            <h3>消息搜索</h3>
+            <span id="messageToggle" class="section-toggle">▾</span>
+        </div>
+        <input id="messageSearch" class="section-search" placeholder="搜索聊天记录" oninput="searchMessages()">
+        <div id="messageSearchResults" class="contact-list"></div>
+
         <div class="create-group">
             <button onclick="openGroupModal()">＋ 新建群组</button>
         </div>
@@ -54,6 +61,7 @@
             <span class="header-placeholder">请选择一个会话</span>
         </div>
         <div id="embedNotice" class="embed-notice hidden"></div>
+        <div id="typingIndicator" class="typing-indicator hidden"></div>
         <div id="messageList" class="message-list"></div>
         <div class="composer">
             <label class="file-btn" title="发送图片、语音或文件">
@@ -113,5 +121,6 @@
 <script src="/js/mention.js"></script>
 <script src="/js/group.js"></script>
 <script src="/js/embed.js"></script>
+<script src="/js/search.js"></script>
 </body>
 </html>

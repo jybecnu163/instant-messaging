@@ -88,6 +88,12 @@ function onPacket(packet) {
             confirmOptimisticMessage(packet.body);
             refreshSidebar();
             break;
+        case 'MSG_UPDATED':
+            applyMessageUpdate(packet.body);
+            break;
+        case 'TYPING':
+            showTyping(packet.body);
+            break;
         case 'GROUP_UPDATE':
             refreshSidebar();
             break;

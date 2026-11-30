@@ -2,10 +2,8 @@ package com.example.im.push;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
 
-@Primary
 @Component
 public class NoopPushService implements PushService {
 

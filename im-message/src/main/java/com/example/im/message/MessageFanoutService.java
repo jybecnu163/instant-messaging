@@ -7,7 +7,9 @@ import com.example.im.group.FanoutModeResolver;
 import com.example.im.group.Group;
 import com.example.im.group.GroupMember;
 import com.example.im.group.GroupService;
+import com.example.im.infra.route.RouteRegistry;
 import com.example.im.protocol.ChatMessage;
+import com.example.im.push.PushService;
 import com.example.im.protocol.MessageSink;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.beans.factory.ObjectProvider;
@@ -34,15 +36,21 @@ public class MessageFanoutService {
     private final FanoutModeResolver modeResolver;
     private final IdGenerator idGenerator = IdGenerator.defaultGenerator();
     private final MessageSink messageSink;
+    private final RouteRegistry routeRegistry;
+    private final PushService pushService;
 
     public MessageFanoutService(JdbcTemplate jdbcTemplate,
                                 GroupService groupService,
                                 FanoutModeResolver modeResolver,
-                                ObjectProvider<MessageSink> messageSinkProvider) {
+                                ObjectProvider<MessageSink> messageSinkProvider,
+                                RouteRegistry routeRegistry,
+                                ObjectProvider<PushService> pushServiceProvider) {
         this.jdbcTemplate = jdbcTemplate;
         this.groupService = groupService;
         this.modeResolver = modeResolver;
         this.messageSink = messageSinkProvider.getIfAvailable();
+        this.routeRegistry = routeRegistry;
+        this.pushService = pushServiceProvider.getIfAvailable();
     }
 
     /**
@@ -144,6 +152,17 @@ public class MessageFanoutService {
     private void push(long userId, ChatMessage message) {
         if (messageSink != null) {
             messageSink.push(userId, message);
+        }
+        if (pushService != null && routeRegistry.onlineDeviceCount(userId) == 0) {
+            String content = message.getContent();
+            if (content == null || content.isBlank()) {
+                content = "[" + message.getMsgType() + "]";
+            }
+            if (content.length() > 100) {
+                content = content.substring(0, 100);
+            }
+            String title = message.getConversationType() == 2 ? "群聊新消息" : "新消息";
+            pushService.sendOfflinePush(userId, title, content);
         }
     }
 }

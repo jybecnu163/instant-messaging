@@ -11,8 +11,11 @@ import com.example.im.infra.sequence.SequenceService;
 import com.example.im.protocol.Attachment;
 import com.example.im.protocol.ChatMessage;
 import com.example.im.protocol.MessageApi;
+import com.example.im.protocol.MessageEventSink;
 import com.example.im.protocol.PullMessageResp;
 import com.example.im.protocol.SendMessageResp;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -21,7 +24,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 消息核心服务：编排去重、会话解析、序列号分配、持久化、fanout 与 ACK。
@@ -68,6 +74,10 @@ public class MessageService implements MessageApi {
     private final DedupeService dedupeService;
     private final MessageFanoutService fanoutService;
     private final ApplicationEventPublisher eventPublisher;
+    private final MessageEventSink eventSink;
+
+    @Value("${im.message.edit-window-seconds:120}")
+    private long editWindowSeconds;
 
     public MessageService(JdbcTemplate jdbcTemplate,
                           SequenceService sequenceService,
@@ -75,7 +85,8 @@ public class MessageService implements MessageApi {
                           GroupService groupService,
                           DedupeService dedupeService,
                           MessageFanoutService fanoutService,
-                          ApplicationEventPublisher eventPublisher) {
+                          ApplicationEventPublisher eventPublisher,
+                          ObjectProvider<MessageEventSink> eventSinkProvider) {
         this.jdbcTemplate = jdbcTemplate;
         this.sequenceService = sequenceService;
         this.conversationService = conversationService;
@@ -83,6 +94,7 @@ public class MessageService implements MessageApi {
         this.dedupeService = dedupeService;
         this.fanoutService = fanoutService;
         this.eventPublisher = eventPublisher;
+        this.eventSink = eventSinkProvider.getIfAvailable();
     }
 
     /**
@@ -148,22 +160,27 @@ public class MessageService implements MessageApi {
 
     @Override
     public PullMessageResp pull(long userId, String conversationId, long lastSeq, int limit) {
+        long querySeq = lastSeq;
         String sql;
         Object[] params;
         if (isReadDiffusionGroup(conversationId)) {
             sql = "SELECT m.*, c.ref_id FROM im_message m " +
                     "JOIN im_conversation c ON c.id = m.conversation_id " +
                     "WHERE m.conversation_id = ? AND m.seq > ? ORDER BY m.seq LIMIT ?";
-            params = new Object[]{conversationId, lastSeq, limit};
+            params = new Object[]{conversationId, querySeq, limit};
         } else {
             sql = "SELECT m.*, c.ref_id FROM im_user_inbox i " +
                     "JOIN im_message m ON m.id = i.msg_id " +
                     "JOIN im_conversation c ON c.id = m.conversation_id " +
                     "WHERE i.user_id = ? AND i.conversation_id = ? AND m.seq > ? " +
                     "ORDER BY m.seq LIMIT ?";
-            params = new Object[]{userId, conversationId, lastSeq, limit};
+            params = new Object[]{userId, conversationId, querySeq, limit};
         }
         List<ChatMessage> messages = jdbcTemplate.query(sql, MESSAGE_MAPPER, params);
+        if (!messages.isEmpty()) {
+            conversationService.advanceCursor(userId, conversationId,
+                    messages.get(messages.size() - 1).getSeq());
+        }
         return new PullMessageResp(messages, messages.size() == limit);
     }
 
@@ -200,6 +217,87 @@ public class MessageService implements MessageApi {
                             "WHERE user_id = ? AND group_id = ? AND last_seq < ?",
                     location.seq(), Timestamp.from(Instant.now()), userId, groupId, location.seq());
         }
+    }
+
+    /**
+     * 我对某会话发出的消息已被多少接收者读过的映射。
+     */
+    public Map<String, Integer> readStatus(long userId, String conversationId) {
+        Map<String, Integer> result = new java.util.LinkedHashMap<>();
+        jdbcTemplate.query(
+                "SELECT m.id, COUNT(i.user_id) AS readers FROM im_message m " +
+                        "LEFT JOIN im_user_inbox i ON i.msg_id = m.id AND i.is_read = 1 AND i.user_id <> m.sender_id " +
+                        "WHERE m.sender_id = ? AND m.conversation_id = ? GROUP BY m.id",
+                (org.springframework.jdbc.core.RowCallbackHandler) rs ->
+                        result.put(String.valueOf(rs.getLong("id")), rs.getInt("readers")),
+                userId, conversationId);
+        return result;
+    }
+
+    @Override
+    @Transactional
+    public void recall(long userId, String msgId) {
+        updateMessage(userId, msgId, "消息已撤回", true, false);
+    }
+
+    @Override
+    @Transactional
+    public void edit(long userId, String msgId, String content) {
+        if (content == null || content.isBlank()) {
+            throw new BizException(ErrorCode.PARAM_ERROR, "编辑内容不能为空");
+        }
+        updateMessage(userId, msgId, content, false, true);
+    }
+
+    private void updateMessage(long userId, String msgId, String content, boolean recalled, boolean edited) {
+        long id;
+        try {
+            id = Long.parseLong(msgId);
+        } catch (Exception e) {
+            throw new BizException(ErrorCode.PARAM_ERROR, "消息 ID 不合法");
+        }
+        List<MessageUpdateLocation> locations = jdbcTemplate.query(
+                "SELECT sender_id, conversation_id, created_at FROM im_message WHERE id = ?",
+                (rs, rowNum) -> new MessageUpdateLocation(
+                        rs.getString("conversation_id"), rs.getLong("sender_id"),
+                        rs.getTimestamp("created_at")), id);
+        if (locations.isEmpty()) {
+            throw new BizException(ErrorCode.PARAM_ERROR, "消息不存在");
+        }
+        MessageUpdateLocation location = locations.get(0);
+        if (location.senderId() != userId) {
+            throw new BizException(ErrorCode.FORBIDDEN, "只能操作自己的消息");
+        }
+        if (System.currentTimeMillis() - location.createdAt().getTime() > editWindowSeconds * 1000L) {
+            throw new BizException(ErrorCode.PARAM_ERROR, "超过可编辑时间");
+        }
+        jdbcTemplate.update(
+                "UPDATE im_message SET content = ?, recalled = ?, edited = ?, updated_at = ? WHERE id = ?",
+                content, recalled ? 1 : 0, edited ? 1 : 0, Timestamp.from(Instant.now()), id);
+        if (eventSink != null) {
+            Map<String, Object> payload = new java.util.LinkedHashMap<>();
+            payload.put("msgId", String.valueOf(id));
+            payload.put("conversationId", location.conversationId());
+            payload.put("content", content);
+            payload.put("recalled", recalled);
+            payload.put("edited", edited);
+            eventSink.pushUpdate(recipients(userId, location.conversationId()), payload);
+        }
+    }
+
+    private Collection<Long> recipients(long senderId, String conversationId) {
+        Collection<Long> result = new ArrayList<>();
+        result.add(senderId);
+        if (ConversationIds.isGroup(conversationId)) {
+            long groupId = Long.parseLong(conversationId.substring(2));
+            groupService.members(groupId).forEach(member -> result.add(member.getUserId()));
+        } else {
+            String[] parts = conversationId.substring(2).split("_");
+            long first = Long.parseLong(parts[0]);
+            long second = Long.parseLong(parts[1]);
+            result.add(first == senderId ? second : first);
+        }
+        return result;
     }
 
     private String resolveConversationId(long userId, ChatMessage message) {
@@ -247,5 +345,8 @@ public class MessageService implements MessageApi {
     }
 
     private record MessageLocation(String conversationId, long seq) {
+    }
+
+    private record MessageUpdateLocation(String conversationId, long senderId, Timestamp createdAt) {
     }
 }

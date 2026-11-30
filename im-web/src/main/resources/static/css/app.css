@@ -500,6 +500,38 @@ body.embed-mode .create-group { display: none; }
 .suggestion-btn:hover { background: #e8eeff; border-color: #b9c6ff; transform: none; box-shadow: none; }
 .suggestion-btn:disabled { opacity: .5; cursor: default; }
 
+/* 消息搜索结果 */
+.search-hit {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 0;
+  border-bottom: 1px solid #eef1f8;
+  background: transparent;
+  text-align: left;
+}
+.search-hit:hover { background: #f5f7ff; }
+.search-hit-name { font-size: 13px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.search-hit-meta { font-size: 11px; color: var(--muted); }
+.search-empty { padding: 8px 10px; font-size: 12px; color: var(--muted); }
+
+.msg-actions { display: flex; gap: 8px; margin-top: 4px; }
+.msg-action { padding: 2px 6px; border: 0; background: transparent; color: var(--muted); font-size: 11px; box-shadow: none; }
+.msg-action:hover { color: var(--primary-dark); background: transparent; }
+
+.typing-indicator { padding: 4px 18px; font-size: 12px; color: var(--muted); font-style: italic; }
+.presence-label { margin-left: 12px; font-size: 12px; color: var(--success, #2e9e5b); }
+
+.workbench { max-width: 1080px; margin: 32px auto; padding: 0 20px; }
+.workbench-bar { display: flex; gap: 8px; align-items: center; margin: 12px 0; }
+.workbench-error { color: #d03050; font-size: 13px; }
+.workbench-table { width: 100%; border-collapse: collapse; background: #fff; }
+.workbench-table th, .workbench-table td { padding: 10px 12px; border-bottom: 1px solid #eef1f8; text-align: left; font-size: 13px; }
+.workbench-table tr { cursor: pointer; }
+.workbench-table tr.selected { background: #eef2ff; }
+
 .empty-state {
   height: 100%;
   display: flex;

@@ -56,6 +56,28 @@ function sendText() {
     autoResizeInput();
 }
 
+let typingTimer = null;
+let lastTypingSent = 0;
+
+/**
+ * 输入中状态：每秒最多上报一次「正在输入」，停止 2 秒后上报结束。
+ */
+function notifyTyping() {
+    if (!currentGroupId || !token) {
+        return;
+    }
+    const now = Date.now();
+    if (now - lastTypingSent > 1000) {
+        sendPacket('TYPING', {groupId: currentGroupId, typing: true});
+        lastTypingSent = now;
+    }
+    clearTimeout(typingTimer);
+    typingTimer = setTimeout(() => {
+        sendPacket('TYPING', {groupId: currentGroupId, typing: false});
+        lastTypingSent = 0;
+    }, 2000);
+}
+
 /**
  * 点击追问建议：作为普通客户消息发送，继续走既有 AI 回复链路。
  */
